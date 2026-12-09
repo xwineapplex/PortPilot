@@ -5,7 +5,7 @@ Scope: Planning only; no production-code changes are included with this document
 
 ## Objective
 
-Resolve the release-blocking reliability issues identified in the August 2026 review while keeping
+Resolve the release-blocking reliability issues identified in the August 2026 review and the December 2026 `v1.1.2` follow-up review while keeping
 each change set small enough to implement, test, and revert independently.
 
 The work is intentionally split into separate batches. Complete one batch at a time unless the next
@@ -21,6 +21,8 @@ batch explicitly depends on it.
 | 3 | Safe DDC process execution | Hung or accumulating `ddcutil` processes | M | Batch 1 |
 | 4 | Stable monitor identity | Rules target stale or incorrect monitors | L | Batches 1–3 |
 | 5 | Follow-up concurrency and performance | Reordering, memory growth, and UI stalls | M | Batches 1–3 |
+| 6 | CI, code hygiene, and same-major updates | CI coverage, dead code, and patch/deprecated packages | S | Batch 0 |
+| 7 | Major upgrades (Avalonia 12 and xUnit v3) | Legacy major framework and test runner lines | M | Batch 6 |
 
 Recommended first delivery: Batches 0 and 1. They remove the most immediate Linux correctness and
 resource-lifecycle risks without changing the configuration schema.
@@ -114,6 +116,8 @@ I/O failures from escaping through the generated asynchronous command.
 Relevant files:
 
 - `Config/ConfigStore.cs`
+- `App.axaml.cs`
+- `ViewModels/MainWindowViewModel.cs`
 - `ViewModels/SettingsWindowViewModel.cs`
 - `Views/SettingsWindow.axaml.cs`
 - `Properties/Resources.resx`
@@ -127,6 +131,7 @@ Relevant files:
 - [ ] Remove the temporary file after cancellation or failure.
 - [ ] Preserve the previous valid file when serialization, flushing, or replacement fails.
 - [ ] Serialize an immutable snapshot so caller mutations cannot alter an in-progress save.
+- [ ] Consolidate startup synchronous configuration loading into `ConfigStore.Load()` so `App.axaml.cs` does not duplicate JSON deserialization logic.
 - [ ] Document that the current `SemaphoreSlim` protects only one `ConfigStore` instance.
 - [ ] Decide whether to enforce a single PortPilot process or add an interprocess save lock.
 
@@ -138,6 +143,7 @@ Relevant files:
 - [ ] Show a localized failure message instead of allowing the exception to reach the UI context.
 - [ ] Add matching English and Traditional Chinese resource keys.
 - [ ] Avoid restarting the application unless the configuration save completed successfully.
+- [ ] Synchronize updated `Language` back into `MainWindowViewModel`'s in-memory `_config` after a successful Settings save so later main-window saves do not overwrite the new language when restart is deferred.
 
 ### Required Tests
 
@@ -146,6 +152,7 @@ Relevant files:
 - [ ] A failed replacement leaves the previous file loadable and removes the temporary file.
 - [ ] Concurrent saves through one store produce a complete last-writer result.
 - [ ] Settings reports a corrupt-file or permission failure without closing or throwing.
+- [ ] Saving a new language in Settings without restarting is preserved when `MainWindowViewModel` subsequently saves configuration.
 - [ ] English and Traditional Chinese resource files contain identical keys.
 
 ### Acceptance Criteria
@@ -228,6 +235,8 @@ Relevant files:
       before executing a command.
 - [ ] Return an explicit not-found or ambiguous-monitor failure instead of silent success.
 - [ ] Re-resolve monitors after Windows display changes and Linux topology changes.
+- [ ] Preserve the default monitor selection (e.g., `Monitors[0]`) when restoring `LastSelectedMonitorId` does not match any currently detected monitor instead of overwriting `SelectedMonitor` with `null`.
+- [ ] Update `RulesDisplay` to fall back to legacy `UsbTriggerRule.Action` fields so older configurations do not render blank monitor or action columns.
 
 ### Migration Tasks
 
@@ -273,13 +282,75 @@ Goal: Complete the medium-priority work that interacts with the high-priority fi
       the originating task or dispatcher boundary.
 - [ ] Align all Avalonia package versions.
 - [ ] Enable a focused CI analyzer set for disposal, async correctness, and process handling.
+- [ ] Fix the premature `CancellationTokenSource` disposal race in `MainWindowViewModel.IsMonitoringEnabled` and `Dispose()` (capture `CancellationToken` before queuing `UIThread.InvokeAsync` and guard against `ObjectDisposedException`).
+- [ ] Prevent monitoring-start failure rollback from re-entering `SetMonitoringEnabledAsync(false)` and overwriting the error `Status` message.
+- [ ] Fix the literal string interpolation typo in `MainWindowViewModel.RefreshMonitorsAsync` (`"First monitor: Id=''Monitors[0].Id'', Name=''Monitors[0].Name''"`).
+- [ ] Dispose each `ManagementBaseObject` yielded by `WinUsbWatcher.GetConnectedDevices()`.
+- [ ] Update `LinuxUsbWatcher.GetConnectedDevices()` to use `ProcessStartInfo.ArgumentList` and a bounded timeout when moving it off the UI thread.
+- [ ] Unsubscribe `vm.PropertyChanged` and dispose `_trayIcon` in `AvaloniaTrayController.Dispose()`.
+- [ ] Set `UseShellExecute = false` in `AppRestart.RestartApplication()` so relaunching the binary works reliably on Linux.
 
 ### Acceptance Criteria
 
 - [ ] A rapid monitoring-toggle test always converges on the final requested state.
+- [ ] Rapidly toggling monitoring or disposing during a pending toggle never throws `ObjectDisposedException`.
+- [ ] Watcher startup failure preserves the visible error `Status` while reverting the toggle state.
 - [ ] USB event storms have bounded memory and task counts.
 - [ ] Initial device scanning does not block the UI dispatcher.
 - [ ] Idle CPU and memory remain stable during an extended monitoring run.
+
+## Batch 6: CI, Code Hygiene, and Same-Major Dependency Updates
+
+Goal: Add automated test verification to CI, clean up dead code and project configuration inconsistencies, and update packages within the current major versions.
+
+Relevant files:
+
+- `.github/workflows/publish.yml`
+- `PortPilot-Project.csproj`
+- `tests/PortPilot.Tests/PortPilot.Tests.csproj`
+- `Properties/PublishProfiles/For Windows.pubxml`
+- `Views/MainWindow.axaml`
+- `ViewModels/MainWindowViewModel.cs`
+
+### Tasks
+
+- [ ] Add a `dotnet test` step to `.github/workflows/publish.yml` before packaging and releasing.
+- [ ] Update same-major NuGet packages: `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, and `Avalonia.Fonts.Inter` (`11.3.20` -> `11.3.23`), `System.Management` (`10.0.11` -> `10.0.16`), `Microsoft.NET.Test.Sdk` (`17.14.1` -> `17.14.2`), and `xunit.runner.visualstudio` (`3.1.4` -> `3.1.5`).
+- [ ] Remove deprecated `Avalonia.Diagnostics` (currently unused because `AttachDevTools()` is never called) or replace it with `AvaloniaUI.DiagnosticsSupport`.
+- [ ] Remove unused dead code (`SwitchInputAsync`, `CanSwitchInput`, and unused resource keys if confirmed unnecessary) and explicitly set `Mode=OneWay` on the `DebugLogText` binding in `Views/MainWindow.axaml`.
+- [ ] Guard `MainWindowViewModel` initialization with `Design.IsDesignMode` so the Avalonia designer does not run real configuration, WMI, or `udevadm` calls.
+- [ ] Merge the duplicate `Windows_NT` and non-`Windows_NT` `PropertyGroup` blocks in `PortPilot-Project.csproj`.
+- [ ] Align `Properties/PublishProfiles/For Windows.pubxml` (`win-x86`) with CI (`win-x64`), and remove tracked `.csproj.user` / `*.pubxml.user` files from Git while ensuring `.gitignore` ignores them.
+
+### Acceptance Criteria
+
+- [ ] `dotnet test` runs in CI and passes.
+- [ ] `dotnet list PortPilot-Project.slnx package --vulnerable --include-transitive` reports zero vulnerabilities.
+- [ ] `dotnet list PortPilot-Project.csproj package --deprecated --include-transitive` reports zero deprecated packages.
+
+## Batch 7: Major Framework Upgrades (Avalonia 12 and xUnit v3)
+
+Goal: Upgrade Avalonia UI and the xUnit test stack to their latest major versions without breaking existing behavior.
+
+Relevant files:
+
+- `PortPilot-Project.csproj`
+- `tests/PortPilot.Tests/PortPilot.Tests.csproj`
+- `ViewModels/MainWindowViewModel.cs`
+- `App.axaml`
+- `Views/*`
+
+### Tasks
+
+- [ ] Upgrade `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, and `Avalonia.Fonts.Inter` to `12.2.1`, and `Avalonia.Controls.DataGrid` to `12.1.2`.
+- [ ] Migrate clipboard calls (`MainWindowViewModel.CopyDebugLogAsync` / `IClipboard.SetTextAsync`) to Avalonia 12's `IAsyncDataTransfer` / `DataTransfer` APIs and address any remaining Avalonia 12 breaking changes.
+- [ ] Optionally evaluate switching from `<FluentTheme />` to Avalonia 12.2+'s `Fluent2Theme`.
+- [ ] Migrate `tests/PortPilot.Tests` from deprecated `xunit` `2.9.3` to `xunit.v3` (along with compatible `Microsoft.NET.Test.Sdk` `18.x` and `xunit.runner.visualstudio` `4.x`).
+
+### Acceptance Criteria
+
+- [ ] `dotnet build` and `dotnet test` pass with zero warnings and zero deprecated packages across the entire solution.
+- [ ] Manual smoke test confirms main window, Settings dialog, MessageBox, DataGrid, clipboard copy, light/dark themes, localization, and system tray all work properly on Windows and Linux.
 
 ## Final Verification Checklist
 
@@ -306,3 +377,5 @@ Use this section to hand work between agents.
 | 3 | Not started | | |
 | 4 | Not started | | |
 | 5 | Not started | | |
+| 6 | Not started | | |
+| 7 | Not started | | |
