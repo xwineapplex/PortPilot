@@ -45,6 +45,9 @@ internal sealed class FakeDdcUtilProcess : IDdcUtilProcess
 
     internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    internal TaskCompletionSource<(bool StdoutCompleted, bool StderrCompleted)> Disposed { get; } =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     internal int KillCount => Volatile.Read(ref _killCount);
 
     internal int DisposeCount => Volatile.Read(ref _disposeCount);
@@ -77,8 +80,9 @@ internal sealed class FakeDdcUtilProcess : IDdcUtilProcess
 
     public Task WaitForExitAsync(CancellationToken cancellationToken)
     {
+        var exitTask = _exitTcs.Task.WaitAsync(cancellationToken);
         Started.TrySetResult();
-        return _exitTcs.Task.WaitAsync(cancellationToken);
+        return exitTask;
     }
 
     public void Kill(bool entireProcessTree)
@@ -96,12 +100,16 @@ internal sealed class FakeDdcUtilProcess : IDdcUtilProcess
 
     public void Dispose()
     {
+        var stdoutCompleted = _stdoutReaderTask?.IsCompleted == true;
+        var stderrCompleted = _stderrReaderTask?.IsCompleted == true;
         Interlocked.Increment(ref _disposeCount);
         if (!_hangUntilKilled)
         {
             _streamsClosedTcs.TrySetResult();
             _exitTcs.TrySetResult();
         }
+
+        Disposed.TrySetResult((stdoutCompleted, stderrCompleted));
     }
 
     private async Task<string> ReadStreamAfterCloseAsync(string content)

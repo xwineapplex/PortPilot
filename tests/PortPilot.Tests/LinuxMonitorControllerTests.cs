@@ -164,16 +164,46 @@ public sealed class LinuxMonitorControllerTests
 
         cts.Cancel();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => commandTask);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => commandTask.WaitAsync(TimeSpan.FromSeconds(2)));
+
+        // Wait for cleanup separately because the caller can observe cancellation before disposal.
+        var readersAtDispose = await fakeProcess.Disposed.Task.WaitAsync(TimeSpan.FromSeconds(2));
 
         Assert.Equal(1, fakeProcess.KillCount);
         Assert.True(fakeProcess.LastKilledEntireProcessTree);
         Assert.True(fakeProcess.HasExited);
         Assert.NotNull(fakeProcess.StdoutReaderTask);
         Assert.NotNull(fakeProcess.StderrReaderTask);
-        Assert.True(fakeProcess.StdoutReaderTask!.IsCompleted);
-        Assert.True(fakeProcess.StderrReaderTask!.IsCompleted);
+        Assert.True(readersAtDispose.StdoutCompleted);
+        Assert.True(readersAtDispose.StderrCompleted);
         Assert.Equal(1, fakeProcess.DisposeCount);
+    }
+
+    [Fact]
+    public async Task CancelingOneCoalescedRequest_LeavesSharedCommandRunningForOtherCaller()
+    {
+        var process = new FakeDdcUtilProcess(deferExit: true);
+        using var controller = new LinuxMonitorController(_ => process);
+        using var cts = new CancellationTokenSource();
+
+        var first = controller.SetInputSourceAsync("3", 0x11, cts.Token);
+        await process.Started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        var second = controller.SetInputSourceAsync("3", 0x11);
+
+        cts.Cancel();
+
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => first.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(cts.Token, canceled.CancellationToken);
+        Assert.False(second.IsCompleted);
+        Assert.False(process.HasExited);
+
+        process.Complete();
+        await second.WaitAsync(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(0, process.KillCount);
+        Assert.Equal(1, process.DisposeCount);
     }
 
     [Fact]

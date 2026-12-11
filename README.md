@@ -151,12 +151,10 @@ Verify:
 
 ## Usage
 
-1. Launch the app and pick a monitor from the Monitor dropdown
-2. Set the input to switch to when the device is CONNECTED (Added)
-3. Set the input to switch to when the device is DISCONNECTED (Removed)
-4. Choose USB targets (safe list) to watch, such as a USB switch or hub
-5. Click Add/Update rule
-6. Click Save (or rely on auto-save after Add/Update rule)
+1. Check **Enable monitoring service** and select the display under **Target Monitor**.
+2. Select your USB switch or hub under **Trigger Device (USB)**. If it is missing, try **Show all USB events**.
+3. Under **Define Actions**, choose an input for **Connect**, **Disconnect**, or both. Choose **No action** for an event you want to ignore.
+4. Click **+ Add rule**. PortPilot automatically saves the rule and updates any existing rule for the same USB VID/PID.
 
 ## Configuration File
 
@@ -216,9 +214,9 @@ Notes:
 
 ## Localization (I18N)
 
-1. Open Settings (bottom-right button in the main window)
-2. Choose Language: System Default / English / Traditional Chinese
-3. Save and restart when prompted
+1. Open **Settings** in the bottom-right corner of the main window.
+2. Under **Language**, select **System Default**, **English**, or **Traditional Chinese**.
+3. Save the change. You can restart immediately or let the new language take effect the next time you launch PortPilot.
 
 ## License
 

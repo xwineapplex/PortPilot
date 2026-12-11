@@ -99,7 +99,14 @@ Key areas:
 - LinuxUsbWatcher: owns the udevadm process and delivers filtered USB device events
 - UdevMonitorProcess: adapts process startup, stream draining, termination, and cleanup
 - DdcUtilProcess: adapts `ddcutil` startup via `ProcessStartInfo.ArgumentList` and preserves exit code/stderr in `DdcCommandException`
-- LinuxMonitorController: validates runtime I2C bus addresses, bounds `ddcutil` timeouts with process-tree cleanup, serializes commands per bus (queuing newer commands behind active ones while coalescing redundant `(bus, inputSource)` requests and running distinct buses in parallel), and disposes synchronization primitives on shutdown
+- LinuxMonitorController: validates I2C bus addresses, enforces command timeouts, and serializes input changes per bus. Different buses can run in parallel.
+
+If a new request matches the last queued or running input change on the same bus, both
+callers share one command. Canceling one caller's wait leaves the command running for the
+other. When the last caller cancels, the controller requests cancellation of the command.
+A caller can observe cancellation before the process exits and both output readers finish.
+On shutdown, the controller cancels pending and active commands and releases synchronization
+resources once active operations finish.
 
 ### Shared Logic
 
@@ -169,6 +176,10 @@ The regression suite currently covers:
 Use fixtures under `tests/PortPilot.Tests/Fixtures` for representative process output.
 Use test doubles under `tests/PortPilot.Tests/TestDoubles` instead of accessing platform
 services or hardware.
+
+When testing cancellation of a running DDC command, check the caller's cancellation and
+process cleanup separately. Await `FakeDdcUtilProcess.Disposed.Task` with a timeout and
+check the reader states it captured on entry to `Dispose()`.
 
 ## Debugging & Logging
 

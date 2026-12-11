@@ -196,7 +196,8 @@ Relevant files:
 - [x] A successful fake process returns stdout and exit code zero.
 - [x] A nonzero exit returns stderr to the caller.
 - [x] A hung fake process is killed after timeout.
-- [x] Cancellation kills the child and leaves no process or reader task running.
+- [x] Canceling the last caller terminates the child and both readers finish before process disposal.
+- [x] Canceling one of two coalesced requests lets the other caller finish without killing the shared process.
 - [x] Two commands for one monitor never execute concurrently.
 - [x] Commands for different monitors follow the documented concurrency policy.
 - [x] UI status never reports success after a failed DDC command.
@@ -324,7 +325,7 @@ Relevant files:
 
 ### Acceptance Criteria
 
-- [x] `dotnet test` runs in CI and passes.
+- [x] `dotnet test` runs in CI before packaging.
 - [x] `dotnet list PortPilot-Project.slnx package --vulnerable --include-transitive` reports zero vulnerabilities.
 - [x] `dotnet list PortPilot-Project.csproj package --deprecated --include-transitive` reports zero deprecated packages.
 
@@ -357,6 +358,7 @@ Relevant files:
 - [x] Run `dotnet restore` when package or project files change.
 - [x] Run `dotnet build --no-restore`.
 - [x] Run `dotnet test --no-restore`.
+- [ ] Verify that the full Release suite passes in GitHub Actions on Ubuntu after the DDC cancellation test fix.
 - [ ] Publish and smoke-test Windows x64 standalone output.
 - [ ] Publish and smoke-test Linux x64 standalone output.
 - [ ] Verify add and remove rules on real hardware for both platforms.

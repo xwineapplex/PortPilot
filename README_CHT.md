@@ -9,7 +9,7 @@
 本專案為非官方實作，與原作者/原專案無關。
 
 因為我不習慣終端機介面，想要一個 GUI 版本，所以才決定動手做。
-推薦大家到的 haimgel 專案頁面去看看原作。
+推薦大家到 haimgel 的專案頁面看看原作。
 
 另外也感謝 [Avalonia UI](https://github.com/AvaloniaUI/Avalonia)。
 我使用了他們的開源專案以及社群授權版的 VS 擴充套件來完成 GUI 的部分。
@@ -159,12 +159,10 @@ ddcutil detect
 
 ## 使用方式
 
-1. 啟動程式，在 Monitor 下拉選單選擇要控制的螢幕
-2. 在 When device CONNECTED (Added) switch to 設定裝置連線時要切換的輸入源
-3. 在 When device DISCONNECTED (Removed) switch to 設定裝置斷線時要切換的輸入源
-4. 在 USB targets (safe list) 區塊，選擇要監聽的 USB 裝置（例如 USB switch / hub）
-5. 按 Add/Update rule 建立或更新規則
-6. 按 Save（或由 Add/Update rule 自動儲存）
+1. 勾選「啟用監控服務」，在「目標螢幕」選擇要控制的螢幕。
+2. 在「觸發裝置 (USB)」選擇 USB 切換器或集線器。若找不到裝置，可勾選「顯示所有 USB 事件」。
+3. 在「定義動作」設定「插入」和「拔除」時要切換的輸入源。若只想在其中一種事件發生時切換，另一項可選「無動作」。
+4. 按「+ 新增規則」即會自動儲存。若已有相同 USB VID/PID 的規則，PortPilot 會更新該規則。
 
 ## 設定檔
 
@@ -224,9 +222,9 @@ ddcutil detect
 
 ## 多國語言 (I18N)
 
-1. 打開設定視窗（主視窗右下角 Settings 按鈕）
-2. 在 Language 下拉選單選擇 System Default / English / 繁體中文
-3. 儲存後會提示重啟（可選擇立即重啟），重啟後生效
+1. 按主視窗右下角的「設定」。
+2. 在「語言」選擇「系統預設」、「English」或「繁體中文」。
+3. 儲存後可立即重啟，或等下次啟動 PortPilot 時套用新語言。
 
 ## License
 

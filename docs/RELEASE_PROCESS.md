@@ -65,6 +65,16 @@ Release because those steps require a tag reference.
 
 ## Correct a Failed Release
 
-If the workflow fails because release notes are missing, add the correctly named
-file and create a new release commit. Move or recreate a tag only after confirming
-that it has not been used for a published release. Avoid rewriting published tags.
+If **Run Automated Tests** fails, the workflow stops before packaging or uploading
+any release archives. Fix the failing test or implementation and run
+`dotnet test PortPilot-Project.slnx -c Release`. If release notes are missing,
+add the correctly named file.
+
+Commit and push the fix, then use **Run workflow** on the corrected branch to
+verify the tests and packaging. A branch run does not upload the archives.
+[Re-running the failed job](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+still tests the original commit.
+
+For a release, make sure the tag points to the verified commit. Reuse a version
+only after confirming the tag has never been used for a published release.
+For an already published release, prepare a new version and matching release notes.
