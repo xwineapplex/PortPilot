@@ -91,6 +91,7 @@
   <data name="Msg_Error_DetectMonitorsFailed" xml:space="preserve"><value>Error detecting monitors: {0}</value></data>
   <data name="Msg_Error_SetInputSourceFailed" xml:space="preserve"><value>Error setting input source: {0}</value></data>
   <data name="Msg_Error_DdcutilExited" xml:space="preserve"><value>ddcutil exited with code {0}: {1}</value></data>
+  <data name="Msg_Error_DdcutilTimedOut" xml:space="preserve"><value>ddcutil timed out after {0} seconds.</value></data>
 
   <data name="Msg_Error_InvalidMonitorIdFormat" xml:space="preserve"><value>Invalid monitor id format.</value></data>
   <data name="Msg_Error_PhysicalMonitorIndexOutOfRange" xml:space="preserve"><value>Physical monitor index out of range.</value></data>

@@ -91,6 +91,7 @@
   <data name="Msg_Error_DetectMonitorsFailed" xml:space="preserve"><value>偵測螢幕失敗：{0}</value></data>
   <data name="Msg_Error_SetInputSourceFailed" xml:space="preserve"><value>設定輸入源失敗：{0}</value></data>
   <data name="Msg_Error_DdcutilExited" xml:space="preserve"><value>ddcutil 結束碼 {0}：{1}</value></data>
+  <data name="Msg_Error_DdcutilTimedOut" xml:space="preserve"><value>ddcutil 執行逾時（超過 {0} 秒）。</value></data>
 
   <data name="Msg_Error_InvalidMonitorIdFormat" xml:space="preserve"><value>螢幕 ID 格式無效。</value></data>
   <data name="Msg_Error_PhysicalMonitorIndexOutOfRange" xml:space="preserve"><value>實體螢幕索引超出範圍。</value></data>

@@ -95,6 +95,7 @@ public static class Resources
     public static string Msg_Error_DetectMonitorsFailed => Get(nameof(Msg_Error_DetectMonitorsFailed));
     public static string Msg_Error_SetInputSourceFailed => Get(nameof(Msg_Error_SetInputSourceFailed));
     public static string Msg_Error_DdcutilExited => Get(nameof(Msg_Error_DdcutilExited));
+    public static string Msg_Error_DdcutilTimedOut => Get(nameof(Msg_Error_DdcutilTimedOut));
 
     public static string Msg_Error_InvalidMonitorIdFormat => Get(nameof(Msg_Error_InvalidMonitorIdFormat));
     public static string Msg_Error_PhysicalMonitorIndexOutOfRange => Get(nameof(Msg_Error_PhysicalMonitorIndexOutOfRange));

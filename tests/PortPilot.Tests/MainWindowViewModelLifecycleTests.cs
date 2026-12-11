@@ -26,5 +26,6 @@ public sealed class MainWindowViewModelLifecycleTests
         Assert.Equal(0, watcher.StartCount);
         Assert.Equal(1, watcher.StopCount);
         Assert.Equal(1, watcher.DisposeCount);
+        Assert.Equal(1, monitorController.DisposeCount);
     }
 }

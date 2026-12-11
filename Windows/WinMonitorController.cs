@@ -120,6 +120,10 @@ public sealed class WinMonitorController : IMonitorController
         return int.TryParse(parts[1], out physicalIndex);
     }
 
+    public void Dispose()
+    {
+    }
+
     private static class Native
     {
         public delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref RECT lprcMonitor, IntPtr dwData);

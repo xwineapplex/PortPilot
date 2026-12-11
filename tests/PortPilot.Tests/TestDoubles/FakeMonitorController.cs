@@ -23,8 +23,13 @@ internal sealed class FakeMonitorController : IMonitorController
 
     internal int MaxConcurrentCalls => Volatile.Read(ref _maxConcurrentCalls);
 
+    internal int DisposeCount { get; private set; }
+
     internal void Release()
         => _release.TrySetResult();
+
+    public void Dispose()
+        => DisposeCount++;
 
     public async Task<IReadOnlyList<MonitorInfo>> GetMonitorsAsync(
         CancellationToken cancellationToken = default)

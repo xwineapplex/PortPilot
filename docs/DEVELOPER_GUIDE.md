@@ -56,6 +56,7 @@ PortPilot-Project/
 │   ├── WinMonitorController.cs
 │   └── WinUsbWatcher.cs
 ├── Linux/
+│   ├── DdcUtilProcess.cs
 │   ├── LinuxMonitorController.cs
 │   ├── LinuxUsbEventParser.cs
 │   ├── LinuxUsbWatcher.cs
@@ -94,7 +95,8 @@ Key areas:
 - LinuxUsbEventParser: parses complete udevadm event blocks at blank lines, headers, and EOF
 - LinuxUsbWatcher: owns the udevadm process and delivers filtered USB device events
 - UdevMonitorProcess: adapts process startup, stream draining, termination, and cleanup
-- LinuxMonitorController: controls monitor input via ddcutil (DDC/CI)
+- DdcUtilProcess: adapts `ddcutil` startup via `ProcessStartInfo.ArgumentList` and preserves exit code/stderr in `DdcCommandException`
+- LinuxMonitorController: validates runtime I2C bus addresses, bounds `ddcutil` timeouts with process-tree cleanup, serializes commands per bus (queuing newer commands behind active ones while coalescing redundant `(bus, inputSource)` requests and running distinct buses in parallel), and disposes synchronization primitives on shutdown
 
 ### Shared Logic
 
@@ -158,6 +160,7 @@ The regression suite currently covers:
 - atomic configuration snapshot persistence, cancellation/replacement rollback, concurrent last-writer ordering, and cross-instance `.lock` coordination
 - Settings initialization gating, corrupt-file/permission/cancellation error handling, and deferred-restart language synchronization
 - English and Traditional Chinese `.resx` key and format-placeholder parity
+- Linux `ddcutil` argument validation, timeouts, process-tree termination, stream draining, per-bus serialization/coalescing, parallel multi-monitor execution, and UI failure reporting
 
 Use fixtures under `tests/PortPilot.Tests/Fixtures` for representative process output.
 Use test doubles under `tests/PortPilot.Tests/TestDoubles` instead of accessing platform

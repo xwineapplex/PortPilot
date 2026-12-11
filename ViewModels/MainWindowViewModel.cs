@@ -278,33 +278,35 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (!IsMonitoringEnabled || IsShuttingDown)
             return;
 
-        _ = Dispatcher.UIThread.InvokeAsync(async () =>
+        _ = Dispatcher.UIThread.InvokeAsync(() => HandleUsbDeviceChangedAsync(e));
+    }
+
+    internal async Task HandleUsbDeviceChangedAsync(UsbDeviceChangedEventArgs e)
+    {
+        try
         {
-            try
-            {
-                if (!IsMonitoringEnabled || IsShuttingDown)
-                    return;
+            if (!IsMonitoringEnabled || IsShuttingDown)
+                return;
 
-                Log($"USB {e.ChangeType} Name='{e.Device.Name}' Vid={e.Device.Vid ?? "null"} Pid={e.Device.Pid ?? "null"}");
-                Log($"USB DeviceId='{e.Device.DeviceId}'");
+            Log($"USB {e.ChangeType} Name='{e.Device.Name}' Vid={e.Device.Vid ?? "null"} Pid={e.Device.Pid ?? "null"}");
+            Log($"USB DeviceId='{e.Device.DeviceId}'");
 
-                if (IsDebugMode)
-                    RecentUsbEvents.Insert(0, e.Device);
+            if (IsDebugMode)
+                RecentUsbEvents.Insert(0, e.Device);
 
-                DiffUpdateUsbTargets(e.Device);
+            DiffUpdateUsbTargets(e.Device);
 
-                var deviceLabel = e.Device.Name ?? e.Device.DeviceId;
-                Status = e.ChangeType == UsbDeviceChangeType.Added
-                    ? string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceConnected, deviceLabel)
-                    : string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceDisconnected, deviceLabel);
+            var deviceLabel = e.Device.Name ?? e.Device.DeviceId;
+            Status = e.ChangeType == UsbDeviceChangeType.Added
+                ? string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceConnected, deviceLabel)
+                : string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceDisconnected, deviceLabel);
 
-                await ApplyRulesAsync(e.ChangeType, e.Device);
-            }
-            catch (Exception ex)
-            {
-                Log($"USB event handler failed: {ex}");
-            }
-        });
+            await ApplyRulesAsync(e.ChangeType, e.Device);
+        }
+        catch (Exception ex)
+        {
+            Log($"USB event handler failed: {ex}");
+        }
     }
 
     private async Task SetMonitoringEnabledAsync(bool enabled, CancellationToken cancellationToken)
@@ -662,6 +664,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         catch (Exception ex)
         {
             Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_SwitchInputFailed, ex.Message);
+            Log($"SwitchInput failed: {ex}");
         }
     }
 
@@ -696,7 +699,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
         catch (Exception ex)
         {
-            Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
+            Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_SwitchInputFailed, ex.Message);
+            Log($"TestInputSource failed: {ex}");
         }
     }
 
@@ -734,6 +738,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
          catch (Exception ex)
          {
              Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_SwitchInputFailed, ex.Message);
+             Log($"ApplyRules switch failed: {ex}");
          }
      }
 
@@ -945,6 +950,15 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         {
             // Keep application shutdown deterministic when watcher disposal fails.
         }
+
+        try
+        {
+            _monitorController.Dispose();
+        }
+        catch
+        {
+            // Keep application shutdown deterministic when monitor controller disposal fails.
+        }
     }
 
     public static class TrayAccess
@@ -960,6 +974,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         public Task SetInputSourceAsync(string monitorId, ushort sourceCode, System.Threading.CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+
+        public void Dispose() { }
     }
 
     private sealed class NullUsbWatcher : IUsbWatcher

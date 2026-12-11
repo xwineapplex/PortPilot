@@ -175,38 +175,38 @@ Relevant files:
 
 ### Process Tasks
 
-- [ ] Build arguments with `ProcessStartInfo.ArgumentList` instead of a combined argument string.
-- [ ] Validate Linux runtime bus addresses before passing them to `ddcutil`.
-- [ ] Add a configurable, conservative timeout for detect and set operations.
-- [ ] On cancellation or timeout, kill the entire child process tree when supported.
-- [ ] Await process exit and both redirected stream readers during cleanup.
-- [ ] Preserve stderr and exit code in a typed failure result or exception.
-- [ ] Do not swallow `SetInputSourceAsync` failures inside `LinuxMonitorController`.
-- [ ] Make the caller display failure rather than `Command sent` or `Rule applied`.
+- [x] Build arguments with `ProcessStartInfo.ArgumentList` instead of a combined argument string.
+- [x] Validate Linux runtime bus addresses before passing them to `ddcutil`.
+- [x] Add a configurable, conservative timeout for detect and set operations.
+- [x] On cancellation or timeout, kill the entire child process tree when supported.
+- [x] Await process exit and both redirected stream readers during cleanup.
+- [x] Preserve stderr and exit code in a typed failure result or exception.
+- [x] Do not swallow `SetInputSourceAsync` failures inside `LinuxMonitorController`.
+- [x] Make the caller display failure rather than `Command sent` or `Rule applied`.
 
 ### Concurrency Tasks
 
-- [ ] Serialize DDC operations per runtime monitor address.
-- [ ] Decide and document whether a newer event cancels or queues behind an older event.
-- [ ] Coalesce redundant requests that target the same monitor and input source.
-- [ ] Ensure the synchronization primitive is disposed during application shutdown.
+- [x] Serialize DDC operations per runtime monitor address.
+- [x] Decide and document whether a newer event cancels or queues behind an older event (newer commands on the same bus queue behind the active command rather than aborting an in-flight I²C VCP transaction; distinct buses execute in parallel).
+- [x] Coalesce redundant requests that target the same monitor and input source.
+- [x] Ensure the synchronization primitive is disposed during application shutdown.
 
 ### Required Tests
 
-- [ ] A successful fake process returns stdout and exit code zero.
-- [ ] A nonzero exit returns stderr to the caller.
-- [ ] A hung fake process is killed after timeout.
-- [ ] Cancellation kills the child and leaves no process or reader task running.
-- [ ] Two commands for one monitor never execute concurrently.
-- [ ] Commands for different monitors follow the documented concurrency policy.
-- [ ] UI status never reports success after a failed DDC command.
+- [x] A successful fake process returns stdout and exit code zero.
+- [x] A nonzero exit returns stderr to the caller.
+- [x] A hung fake process is killed after timeout.
+- [x] Cancellation kills the child and leaves no process or reader task running.
+- [x] Two commands for one monitor never execute concurrently.
+- [x] Commands for different monitors follow the documented concurrency policy.
+- [x] UI status never reports success after a failed DDC command.
 
 ### Acceptance Criteria
 
-- [ ] No test can leave a child process behind.
-- [ ] Every DDC call has a bounded completion path.
-- [ ] Rapid USB events cannot create an unbounded number of `ddcutil` processes.
-- [ ] Batch 0, Batch 1, and Batch 3 tests pass.
+- [x] No test can leave a child process behind.
+- [x] Every DDC call has a bounded completion path.
+- [x] Rapid USB events cannot create an unbounded number of `ddcutil` processes.
+- [x] Batch 0, Batch 1, and Batch 3 tests pass.
 
 ## Batch 4: Introduce Stable Monitor Identity
 
@@ -373,8 +373,8 @@ Use this section to hand work between agents.
 |---|---|---|---|
 | 0 | Complete | `11ff3ce` | Added a headless xUnit regression project with fixtures, fakes, and temp config support. |
 | 1 | Implemented | `fbc0938` | Automated tests pass; Linux hardware smoke tests remain. Release notes: `v1.1.2.md`. |
-| 2 | Complete | | Atomic snapshot saves, companion `.lock` interprocess coordination, Settings error handling, deferred-restart language sync, and I18N parity tests complete. |
-| 3 | Not started | | |
+| 2 | Complete | `be3f28e` | Atomic snapshot saves, companion `.lock` interprocess coordination, Settings error handling, deferred-restart language sync, and I18N parity tests complete. |
+| 3 | Complete | | Bounded `ddcutil` process execution via `ArgumentList`, bus validation, `DdcCommandException`, per-bus queue serialization with redundant request coalescing, and shutdown disposal complete. |
 | 4 | Not started | | |
 | 5 | Not started | | |
 | 6 | Not started | | |
