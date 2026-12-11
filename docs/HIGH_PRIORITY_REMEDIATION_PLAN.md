@@ -377,5 +377,5 @@ Use this section to hand work between agents.
 | 3 | Complete | `ed6c713` | Bounded `ddcutil` process execution via `ArgumentList`, bus validation, `DdcCommandException`, per-bus queue serialization with redundant request coalescing, and shutdown disposal complete. |
 | 4 | Not started | | |
 | 5 | Not started | | |
-| 6 | Complete | | Added CI `dotnet test` gate, updated same-major NuGet packages, removed deprecated `Avalonia.Diagnostics` and dead code/resources, added `Design.IsDesignMode` guard, and aligned `win-x64` publish profiles. |
+| 6 | Complete | `78b34f3` | Added CI `dotnet test` gate, updated same-major NuGet packages, removed deprecated `Avalonia.Diagnostics` and dead code/resources, added `Design.IsDesignMode` guard, and aligned `win-x64` publish profiles. Release notes: `v1.1.3.md`. |
 | 7 | Not started | | |
