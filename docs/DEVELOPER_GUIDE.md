@@ -98,8 +98,10 @@ Key areas:
 
 ### Shared Logic
 
+- ConfigStore: loads configuration synchronously/asynchronously and atomically saves immutable snapshots via same-directory temp files and a companion `.lock` file
 - MainWindowViewModel: orchestrates UI state, rule management, and service state
-- App: owns and disposes the main view model before desktop lifetime teardown
+- SettingsWindowViewModel: disables Save until initialized, handles save errors locally without closing, and syncs updated language back to `MainWindowViewModel`
+- App: shares `ConfigStore` for startup culture loading and disposes the main view model before desktop lifetime teardown
 
 ## I18N Development
 
@@ -153,7 +155,9 @@ The regression suite currently covers:
 - malformed and incomplete event handling
 - Linux watcher start, stop, restart, process failure, and device filtering
 - application shutdown racing with asynchronous initialization
-- temporary configuration persistence used by later remediation batches
+- atomic configuration snapshot persistence, cancellation/replacement rollback, concurrent last-writer ordering, and cross-instance `.lock` coordination
+- Settings initialization gating, corrupt-file/permission/cancellation error handling, and deferred-restart language synchronization
+- English and Traditional Chinese `.resx` key and format-placeholder parity
 
 Use fixtures under `tests/PortPilot.Tests/Fixtures` for representative process output.
 Use test doubles under `tests/PortPilot.Tests/TestDoubles` instead of accessing platform

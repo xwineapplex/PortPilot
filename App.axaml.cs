@@ -1,7 +1,5 @@
-using System.IO;
 using System.Linq;
 using System.Globalization;
-using System.Text.Json;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -24,21 +22,13 @@ namespace PortPilot_Project
             AvaloniaXamlLoader.Load(this);
         }
 
-        private static void ApplyCultureFromConfig()
+        private static void ApplyCultureFromConfig(ConfigStore configStore)
         {
             try
             {
                 // Read config synchronously to avoid async-over-sync anti-pattern.
                 // Culture must be set before any UI is created.
-                var configPath = new ConfigStore().ConfigPath;
-                AppConfig? config = null;
-                if (File.Exists(configPath))
-                {
-                    var json = File.ReadAllText(configPath);
-                    var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-                    config = JsonSerializer.Deserialize<AppConfig>(json, options);
-                }
-                config ??= new AppConfig();
+                var config = configStore.Load();
 
                 var lang = (config.Language ?? "auto").Trim();
 
@@ -66,8 +56,10 @@ namespace PortPilot_Project
 
         public override void OnFrameworkInitializationCompleted()
         {
+            var configStore = new ConfigStore();
+
             // Load config and apply culture before instantiating any UI.
-            ApplyCultureFromConfig();
+            ApplyCultureFromConfig(configStore);
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
@@ -75,7 +67,7 @@ namespace PortPilot_Project
                 DisableAvaloniaDataAnnotationValidation();
 
                 // Initialize the main window; the XAML parser runs here.
-                var vm = new MainWindowViewModel();
+                var vm = new MainWindowViewModel(configStore);
                 desktop.MainWindow = new MainWindow { DataContext = vm };
 
                 desktop.MainWindow.Show();

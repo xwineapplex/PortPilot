@@ -125,42 +125,42 @@ Relevant files:
 
 ### Atomic Save Tasks
 
-- [ ] Serialize to a uniquely named temporary file in the same directory as `config.json`.
-- [ ] Flush and close the temporary file before replacing the destination.
-- [ ] Atomically replace or overwrite the destination only after serialization succeeds.
-- [ ] Remove the temporary file after cancellation or failure.
-- [ ] Preserve the previous valid file when serialization, flushing, or replacement fails.
-- [ ] Serialize an immutable snapshot so caller mutations cannot alter an in-progress save.
-- [ ] Consolidate startup synchronous configuration loading into `ConfigStore.Load()` so `App.axaml.cs` does not duplicate JSON deserialization logic.
-- [ ] Document that the current `SemaphoreSlim` protects only one `ConfigStore` instance.
-- [ ] Decide whether to enforce a single PortPilot process or add an interprocess save lock.
+- [x] Serialize to a uniquely named temporary file in the same directory as `config.json`.
+- [x] Flush and close the temporary file before replacing the destination.
+- [x] Atomically replace or overwrite the destination only after serialization succeeds.
+- [x] Remove the temporary file after cancellation or failure.
+- [x] Preserve the previous valid file when serialization, flushing, or replacement fails.
+- [x] Serialize an immutable snapshot so caller mutations cannot alter an in-progress save.
+- [x] Consolidate startup synchronous configuration loading into `ConfigStore.Load()` so `App.axaml.cs` does not duplicate JSON deserialization logic.
+- [x] Document that the current `SemaphoreSlim` protects only one `ConfigStore` instance.
+- [x] Decide whether to enforce a single PortPilot process or add an interprocess save lock (implemented a companion `.lock` file lock in `ConfigStore.SaveAsync` plus a shared `ConfigStore` instance in `App`).
 
 ### Settings Tasks
 
-- [ ] Disable Save until asynchronous Settings initialization completes.
-- [ ] Catch JSON, I/O, permission, and cancellation failures in `SaveAsync`.
-- [ ] Keep the Settings window open after a failed save.
-- [ ] Show a localized failure message instead of allowing the exception to reach the UI context.
-- [ ] Add matching English and Traditional Chinese resource keys.
-- [ ] Avoid restarting the application unless the configuration save completed successfully.
-- [ ] Synchronize updated `Language` back into `MainWindowViewModel`'s in-memory `_config` after a successful Settings save so later main-window saves do not overwrite the new language when restart is deferred.
+- [x] Disable Save until asynchronous Settings initialization completes.
+- [x] Catch JSON, I/O, permission, and cancellation failures in `SaveAsync`.
+- [x] Keep the Settings window open after a failed save.
+- [x] Show a localized failure message instead of allowing the exception to reach the UI context.
+- [x] Add matching English and Traditional Chinese resource keys.
+- [x] Avoid restarting the application unless the configuration save completed successfully.
+- [x] Synchronize updated `Language` back into `MainWindowViewModel`'s in-memory `_config` after a successful Settings save so later main-window saves do not overwrite the new language when restart is deferred.
 
 ### Required Tests
 
-- [ ] A successful save produces valid JSON that can be loaded immediately.
-- [ ] A canceled save leaves the previous file byte-for-byte unchanged.
-- [ ] A failed replacement leaves the previous file loadable and removes the temporary file.
-- [ ] Concurrent saves through one store produce a complete last-writer result.
-- [ ] Settings reports a corrupt-file or permission failure without closing or throwing.
-- [ ] Saving a new language in Settings without restarting is preserved when `MainWindowViewModel` subsequently saves configuration.
-- [ ] English and Traditional Chinese resource files contain identical keys.
+- [x] A successful save produces valid JSON that can be loaded immediately.
+- [x] A canceled save leaves the previous file byte-for-byte unchanged.
+- [x] A failed replacement leaves the previous file loadable and removes the temporary file.
+- [x] Concurrent saves through one store produce a complete last-writer result.
+- [x] Settings reports a corrupt-file or permission failure without closing or throwing.
+- [x] Saving a new language in Settings without restarting is preserved when `MainWindowViewModel` subsequently saves configuration.
+- [x] English and Traditional Chinese resource files contain identical keys.
 
 ### Acceptance Criteria
 
-- [ ] No failure path truncates the last known-good configuration.
-- [ ] No Settings save exception reaches the dispatcher as an unhandled exception.
-- [ ] Restart is offered only after a confirmed language save.
-- [ ] Batch 0 and Batch 2 tests pass.
+- [x] No failure path truncates the last known-good configuration.
+- [x] No Settings save exception reaches the dispatcher as an unhandled exception.
+- [x] Restart is offered only after a confirmed language save.
+- [x] Batch 0 and Batch 2 tests pass.
 
 ## Batch 3: Bound and Serialize DDC Process Execution
 
@@ -373,7 +373,7 @@ Use this section to hand work between agents.
 |---|---|---|---|
 | 0 | Complete | `11ff3ce` | Added a headless xUnit regression project with fixtures, fakes, and temp config support. |
 | 1 | Implemented | `fbc0938` | Automated tests pass; Linux hardware smoke tests remain. Release notes: `v1.1.2.md`. |
-| 2 | Not started | | |
+| 2 | Complete | | Atomic snapshot saves, companion `.lock` interprocess coordination, Settings error handling, deferred-restart language sync, and I18N parity tests complete. |
 | 3 | Not started | | |
 | 4 | Not started | | |
 | 5 | Not started | | |

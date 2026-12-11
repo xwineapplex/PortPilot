@@ -83,6 +83,8 @@
   <data name="Msg_Error_SwitchInputFailed" xml:space="preserve"><value>Failed to switch input: {0}</value></data>
   <data name="Msg_Error_NotSupported" xml:space="preserve"><value>Monitor control not supported.</value></data>
   <data name="Msg_Error_ConfigLoadFailed" xml:space="preserve"><value>Config load failed, using defaults.</value></data>
+  <data name="Msg_Error_SettingsSaveFailed" xml:space="preserve"><value>Failed to save settings: {0}</value></data>
+  <data name="Msg_Error_SettingsSaveCanceled" xml:space="preserve"><value>Saving settings was canceled.</value></data>
 
   <data name="Msg_Error_LinuxUsbWatcher" xml:space="preserve"><value>Error in LinuxUsbWatcher: {0}</value></data>
   <data name="Msg_Error_UdevadmScanFailed" xml:space="preserve"><value>Error scanning devices with udevadm: {0}</value></data>

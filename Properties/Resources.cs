@@ -87,6 +87,8 @@ public static class Resources
     public static string Msg_Error_SwitchInputFailed => Get(nameof(Msg_Error_SwitchInputFailed));
     public static string Msg_Error_NotSupported => Get(nameof(Msg_Error_NotSupported));
     public static string Msg_Error_ConfigLoadFailed => Get(nameof(Msg_Error_ConfigLoadFailed));
+    public static string Msg_Error_SettingsSaveFailed => Get(nameof(Msg_Error_SettingsSaveFailed));
+    public static string Msg_Error_SettingsSaveCanceled => Get(nameof(Msg_Error_SettingsSaveCanceled));
 
     public static string Msg_Error_LinuxUsbWatcher => Get(nameof(Msg_Error_LinuxUsbWatcher));
     public static string Msg_Error_UdevadmScanFailed => Get(nameof(Msg_Error_UdevadmScanFailed));

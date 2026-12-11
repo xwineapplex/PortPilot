@@ -153,7 +153,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     }
 
     public MainWindowViewModel()
-        : this(CreateMonitorController(), CreateUsbWatcher(), new ConfigStore())
+        : this(new ConfigStore())
+    {
+    }
+
+    /// <summary>
+    /// Initialize the main window view model with a shared configuration store.
+    /// </summary>
+    /// <param name="configStore">Provide the configuration store shared across windows.</param>
+    public MainWindowViewModel(ConfigStore configStore)
+        : this(CreateMonitorController(), CreateUsbWatcher(), configStore)
     {
     }
 
@@ -162,6 +171,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         IUsbWatcher usbWatcher,
         ConfigStore configStore)
     {
+        ArgumentNullException.ThrowIfNull(monitorController);
+        ArgumentNullException.ThrowIfNull(usbWatcher);
+        ArgumentNullException.ThrowIfNull(configStore);
+
         _monitorController = monitorController;
         _usbWatcher = usbWatcher;
         _configStore = configStore;
@@ -771,12 +784,26 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private async Task OpenSettingsAsync()
     {
         var owner = MainWindow.Current;
-        var win = new SettingsWindow(_configStore);
+        var win = new SettingsWindow(_configStore, ApplySavedLanguage);
 
         if (owner is not null)
             await win.ShowDialog(owner);
         else
             win.Show();
+    }
+
+    /// <summary>
+    /// Create a Settings view model wired to synchronize language saves back to this view model.
+    /// </summary>
+    internal SettingsWindowViewModel CreateSettingsViewModel(
+        Func<Task<bool>> showRestartPromptAsync,
+        Func<string, Task>? showErrorAsync = null)
+        => new(_configStore, showRestartPromptAsync, showErrorAsync, ApplySavedLanguage);
+
+    internal void ApplySavedLanguage(string language)
+    {
+        var normalized = (language ?? "auto").Trim();
+        _config.Language = string.IsNullOrWhiteSpace(normalized) ? "auto" : normalized;
     }
 
     private void DiffUpdateUsbTargets(UsbDeviceInfo? latest)

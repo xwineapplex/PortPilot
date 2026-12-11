@@ -83,6 +83,8 @@
   <data name="Msg_Error_SwitchInputFailed" xml:space="preserve"><value>切換輸入源失敗：{0}</value></data>
   <data name="Msg_Error_NotSupported" xml:space="preserve"><value>不支援螢幕控制功能。</value></data>
   <data name="Msg_Error_ConfigLoadFailed" xml:space="preserve"><value>設定讀取失敗，已改用預設值。</value></data>
+  <data name="Msg_Error_SettingsSaveFailed" xml:space="preserve"><value>儲存設定失敗：{0}</value></data>
+  <data name="Msg_Error_SettingsSaveCanceled" xml:space="preserve"><value>已取消儲存設定。</value></data>
 
   <data name="Msg_Error_LinuxUsbWatcher" xml:space="preserve"><value>LinuxUsbWatcher 發生錯誤：{0}</value></data>
   <data name="Msg_Error_UdevadmScanFailed" xml:space="preserve"><value>使用 udevadm 掃描裝置失敗：{0}</value></data>
