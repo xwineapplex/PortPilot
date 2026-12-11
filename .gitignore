@@ -11,6 +11,8 @@ templatesTest/
 *.rsuser
 *.suo
 *.user
+*.csproj.user
+*.pubxml.user
 *.userosscache
 *.sln.docstates
 
@@ -188,6 +190,7 @@ publish/
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted
 *.pubxml
+!Properties/PublishProfiles/*.pubxml
 *.publishproj
 
 # Microsoft Azure Web App publish settings. Comment the next line if you want to

@@ -261,7 +261,7 @@
                  </StackPanel>
 
                  <TextBox Grid.Row="1" 
-                          Text="{Binding DebugLogText}" 
+                          Text="{Binding DebugLogText, Mode=OneWay}" 
                           Background="Transparent" 
                           Foreground="#E0E0E0" 
                           BorderThickness="0" 

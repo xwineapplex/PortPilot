@@ -13,7 +13,6 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
 
-  <data name="Common_AppName" xml:space="preserve"><value>PortPilot</value></data>
   <data name="Common_Error" xml:space="preserve"><value>Error</value></data>
   <data name="Common_Save" xml:space="preserve"><value>Save</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>Cancel</value></data>
@@ -68,7 +67,6 @@
 
   <data name="Tray_Tooltip_Running" xml:space="preserve"><value>PortPilot is running</value></data>
   <data name="Tray_Menu_Open" xml:space="preserve"><value>Open PortPilot</value></data>
-  <data name="Tray_Menu_AutoStart" xml:space="preserve"><value>Auto Start</value></data>
   <data name="Tray_Menu_Exit" xml:space="preserve"><value>Exit</value></data>
   <data name="Tray_Menu_MonitoringActive" xml:space="preserve"><value>Monitoring Active</value></data>
   <data name="Tray_Menu_MonitoringInactive" xml:space="preserve"><value>Monitoring Inactive</value></data>
@@ -81,15 +79,12 @@
   <data name="Msg_DeviceDisconnected" xml:space="preserve"><value>Device disconnected: {0}</value></data>
 
   <data name="Msg_Error_SwitchInputFailed" xml:space="preserve"><value>Failed to switch input: {0}</value></data>
-  <data name="Msg_Error_NotSupported" xml:space="preserve"><value>Monitor control not supported.</value></data>
   <data name="Msg_Error_ConfigLoadFailed" xml:space="preserve"><value>Config load failed, using defaults.</value></data>
   <data name="Msg_Error_SettingsSaveFailed" xml:space="preserve"><value>Failed to save settings: {0}</value></data>
   <data name="Msg_Error_SettingsSaveCanceled" xml:space="preserve"><value>Saving settings was canceled.</value></data>
 
   <data name="Msg_Error_LinuxUsbWatcher" xml:space="preserve"><value>Error in LinuxUsbWatcher: {0}</value></data>
   <data name="Msg_Error_UdevadmScanFailed" xml:space="preserve"><value>Error scanning devices with udevadm: {0}</value></data>
-  <data name="Msg_Error_DetectMonitorsFailed" xml:space="preserve"><value>Error detecting monitors: {0}</value></data>
-  <data name="Msg_Error_SetInputSourceFailed" xml:space="preserve"><value>Error setting input source: {0}</value></data>
   <data name="Msg_Error_DdcutilExited" xml:space="preserve"><value>ddcutil exited with code {0}: {1}</value></data>
   <data name="Msg_Error_DdcutilTimedOut" xml:space="preserve"><value>ddcutil timed out after {0} seconds.</value></data>
 
@@ -98,7 +93,6 @@
 
   <data name="Msg_Error_NoValidMonitorSelected" xml:space="preserve"><value>No valid monitor selected (DDC/CI monitor not detected).</value></data>
   <data name="Msg_Error_SelectedUsbMissingVidPid" xml:space="preserve"><value>Selected USB device does not have VID/PID.</value></data>
-  <data name="Msg_Error_InputSourceZero" xml:space="preserve"><value>Input source is 0. Please choose a valid input source.</value></data>
   <data name="Msg_Error_RuleAtLeastOneActionRequired" xml:space="preserve"><value>At least one action is required to save this rule.</value></data>
 
   <data name="Msg_Status_Saved" xml:space="preserve"><value>Saved: {0}</value></data>

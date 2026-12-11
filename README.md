@@ -189,6 +189,7 @@ The configuration is stored as JSON and saved automatically.
 Notes:
 - Windows monitorId format: "10001:0" (HMONITOR:Index)
 - Linux monitorId format: "1" (I2C bus number)
+- Configuration updates are written atomically via temporary files and coordinated with a companion `config.json.lock` file in the same folder.
 
 ### Settings
 

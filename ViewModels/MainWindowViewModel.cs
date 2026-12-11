@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -162,14 +163,19 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// </summary>
     /// <param name="configStore">Provide the configuration store shared across windows.</param>
     public MainWindowViewModel(ConfigStore configStore)
-        : this(CreateMonitorController(), CreateUsbWatcher(), configStore)
+        : this(
+            Design.IsDesignMode ? new NullMonitorController() : CreateMonitorController(),
+            Design.IsDesignMode ? new NullUsbWatcher() : CreateUsbWatcher(),
+            configStore,
+            skipInitialization: Design.IsDesignMode)
     {
     }
 
     internal MainWindowViewModel(
         IMonitorController monitorController,
         IUsbWatcher usbWatcher,
-        ConfigStore configStore)
+        ConfigStore configStore,
+        bool skipInitialization = false)
     {
         ArgumentNullException.ThrowIfNull(monitorController);
         ArgumentNullException.ThrowIfNull(usbWatcher);
@@ -192,6 +198,12 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         {
             new InputSourceOption(Resources.Enum_InputSource_NoAction, 0x00),
         }.Concat(InputSourceOptions).ToList();
+
+        if (skipInitialization || Design.IsDesignMode)
+        {
+            _initializationTask = Task.CompletedTask;
+            return;
+        }
 
         Log("VM constructed");
         _initializationTask = InitializeAsync();
@@ -647,28 +659,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
              Log($"RefreshMonitors failed: {ex}");
          }
      }
-
-    [RelayCommand(CanExecute = nameof(CanSwitchInput))]
-    private async Task SwitchInputAsync()
-    {
-        if (SelectedMonitor is null)
-            return;
-
-        try
-        {
-            var name = SelectedInputSourceOption?.Name ?? $"0x{InputSource:X2}";
-            Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Status_TestSwitchingTo, name, InputSource);
-            await _monitorController.SetInputSourceAsync(SelectedMonitor.Id, InputSource);
-            Status = Resources.Msg_Status_CommandSent;
-        }
-        catch (Exception ex)
-        {
-            Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_SwitchInputFailed, ex.Message);
-            Log($"SwitchInput failed: {ex}");
-        }
-    }
-
-    private bool CanSwitchInput() => SelectedMonitor is not null;
 
     [RelayCommand]
     private async Task TestInputSourceAsync(InputSourceOption? option)

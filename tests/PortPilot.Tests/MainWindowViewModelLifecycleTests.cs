@@ -28,4 +28,24 @@ public sealed class MainWindowViewModelLifecycleTests
         Assert.Equal(1, watcher.DisposeCount);
         Assert.Equal(1, monitorController.DisposeCount);
     }
+
+    [Fact]
+    public void SkipInitialization_ForDesignMode_DoesNotQueryMonitorsOrStartWatcher()
+    {
+        using var directory = new TemporaryDirectory();
+        var configStore = new ConfigStore(directory.GetPath("config.json"));
+        var monitorController = new FakeMonitorController(failure: new InvalidOperationException("Should not be called in design mode."));
+        var watcher = new FakeUsbWatcher();
+
+        using var viewModel = new MainWindowViewModel(
+            monitorController,
+            watcher,
+            configStore,
+            skipInitialization: true);
+
+        Assert.True(viewModel.InitializationTask.IsCompletedSuccessfully);
+        Assert.False(monitorController.GetMonitorsStarted.Task.IsCompleted);
+        Assert.Equal(0, watcher.StartCount);
+        Assert.NotEmpty(viewModel.InputSourceOptions);
+    }
 }

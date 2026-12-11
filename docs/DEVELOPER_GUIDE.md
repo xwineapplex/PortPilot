@@ -31,6 +31,9 @@ PortPilot-Project/
 │   ├── AppConfig.cs
 │   └── ConfigStore.cs
 ├── Properties/
+│   ├── PublishProfiles/
+│   │   ├── For Linux.pubxml
+│   │   └── For Windows.pubxml
 │   ├── Resources.cs
 │   ├── Resources.resx
 │   └── Resources.zh-Hant.resx
@@ -133,9 +136,9 @@ Key naming rules: see [NAMING_CONVENTION.md](NAMING_CONVENTION.md).
 Prerequisite: .NET 10 SDK.
 
 Primary packages:
-- Avalonia 11.3.20 (DataGrid 11.3.13)
+- Avalonia 11.3.23 (DataGrid 11.3.13)
 - CommunityToolkit.Mvvm 8.4.2
-- System.Management 10.0.11
+- System.Management 10.0.16
 
 Typical commands:
 
@@ -161,6 +164,7 @@ The regression suite currently covers:
 - Settings initialization gating, corrupt-file/permission/cancellation error handling, and deferred-restart language synchronization
 - English and Traditional Chinese `.resx` key and format-placeholder parity
 - Linux `ddcutil` argument validation, timeouts, process-tree termination, stream draining, per-bus serialization/coalescing, parallel multi-monitor execution, and UI failure reporting
+- Avalonia design-mode initialization guard skipping hardware and configuration side effects
 
 Use fixtures under `tests/PortPilot.Tests/Fixtures` for representative process output.
 Use test doubles under `tests/PortPilot.Tests/TestDoubles` instead of accessing platform
@@ -173,7 +177,8 @@ services or hardware.
 
 ## Release / Publish
 
-GitHub Actions builds all supported release variants when a `v*` tag is pushed.
+GitHub Actions runs the automated xUnit suite (`dotnet test -c Release`) and builds all
+supported release variants when a `v*` tag is pushed.
 Each tag requires a matching Markdown file under `.github/release-notes/`, and the
 workflow creates a draft GitHub Release for review.
 

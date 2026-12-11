@@ -4,8 +4,9 @@
 
 PortPilot publishes Windows and Linux artifacts through the
 `.github/workflows/publish.yml` GitHub Actions workflow. A pushed Git tag whose
-name starts with `v` runs the release workflow. A manually dispatched workflow
-builds the artifacts but does not create a GitHub Release.
+name starts with `v` runs the automated test suite and release workflow. A manually
+dispatched workflow runs the automated tests and builds the artifacts, but does not
+create a GitHub Release.
 
 Release notes are stored in `.github/release-notes/`. Keep one Markdown file per
 release and name it after the Git tag, for example `v1.1.1.md`. The workflow
@@ -15,7 +16,7 @@ does not match the `Version` property in `PortPilot-Project.csproj`.
 ## Prepare a Release
 
 1. Update the `Version` property in `PortPilot-Project.csproj`.
-2. Restore packages and verify Debug and Release builds.
+2. Restore packages, run automated tests (`dotnet test PortPilot-Project.slnx -c Release`), and verify Debug and Release builds.
 3. Review all changes since the previous release tag.
 4. Create `.github/release-notes/vX.Y.Z.md` using the target tag name.
 5. Describe user-visible changes, fixes, maintenance work, and known limitations.
@@ -57,7 +58,8 @@ on GitHub before publishing it.
 
 ## Run a Build Without Releasing
 
-Use **Run workflow** on the GitHub Actions page to validate all publish targets.
+Use **Run workflow** on the GitHub Actions page to run the automated test suite and
+validate all publish targets.
 Manual runs do not execute the release-notes check and do not create a GitHub
 Release because those steps require a tag reference.
 

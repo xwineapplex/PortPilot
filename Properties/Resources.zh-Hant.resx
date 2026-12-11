@@ -13,7 +13,6 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=8.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
 
-  <data name="Common_AppName" xml:space="preserve"><value>PortPilot</value></data>
   <data name="Common_Error" xml:space="preserve"><value>錯誤</value></data>
   <data name="Common_Save" xml:space="preserve"><value>儲存</value></data>
   <data name="Common_Cancel" xml:space="preserve"><value>取消</value></data>
@@ -68,7 +67,6 @@
 
   <data name="Tray_Tooltip_Running" xml:space="preserve"><value>PortPilot 正在執行</value></data>
   <data name="Tray_Menu_Open" xml:space="preserve"><value>開啟 PortPilot</value></data>
-  <data name="Tray_Menu_AutoStart" xml:space="preserve"><value>開機自動啟動</value></data>
   <data name="Tray_Menu_Exit" xml:space="preserve"><value>離開</value></data>
   <data name="Tray_Menu_MonitoringActive" xml:space="preserve"><value>監控中</value></data>
   <data name="Tray_Menu_MonitoringInactive" xml:space="preserve"><value>未監控</value></data>
@@ -81,15 +79,12 @@
   <data name="Msg_DeviceDisconnected" xml:space="preserve"><value>裝置已中斷：{0}</value></data>
 
   <data name="Msg_Error_SwitchInputFailed" xml:space="preserve"><value>切換輸入源失敗：{0}</value></data>
-  <data name="Msg_Error_NotSupported" xml:space="preserve"><value>不支援螢幕控制功能。</value></data>
   <data name="Msg_Error_ConfigLoadFailed" xml:space="preserve"><value>設定讀取失敗，已改用預設值。</value></data>
   <data name="Msg_Error_SettingsSaveFailed" xml:space="preserve"><value>儲存設定失敗：{0}</value></data>
   <data name="Msg_Error_SettingsSaveCanceled" xml:space="preserve"><value>已取消儲存設定。</value></data>
 
   <data name="Msg_Error_LinuxUsbWatcher" xml:space="preserve"><value>LinuxUsbWatcher 發生錯誤：{0}</value></data>
   <data name="Msg_Error_UdevadmScanFailed" xml:space="preserve"><value>使用 udevadm 掃描裝置失敗：{0}</value></data>
-  <data name="Msg_Error_DetectMonitorsFailed" xml:space="preserve"><value>偵測螢幕失敗：{0}</value></data>
-  <data name="Msg_Error_SetInputSourceFailed" xml:space="preserve"><value>設定輸入源失敗：{0}</value></data>
   <data name="Msg_Error_DdcutilExited" xml:space="preserve"><value>ddcutil 結束碼 {0}：{1}</value></data>
   <data name="Msg_Error_DdcutilTimedOut" xml:space="preserve"><value>ddcutil 執行逾時（超過 {0} 秒）。</value></data>
 
@@ -98,7 +93,6 @@
 
   <data name="Msg_Error_NoValidMonitorSelected" xml:space="preserve"><value>未選擇有效的目標螢幕（可能未偵測到支援 DDC/CI 的螢幕）。</value></data>
   <data name="Msg_Error_SelectedUsbMissingVidPid" xml:space="preserve"><value>所選 USB 裝置缺少 VID/PID。</value></data>
-  <data name="Msg_Error_InputSourceZero" xml:space="preserve"><value>輸入源為 0，請選擇有效的輸入源。</value></data>
   <data name="Msg_Error_RuleAtLeastOneActionRequired" xml:space="preserve"><value>至少要有一邊有動作才可以儲存。</value></data>
 
   <data name="Msg_Status_Saved" xml:space="preserve"><value>已儲存：{0}</value></data>

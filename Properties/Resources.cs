@@ -17,7 +17,6 @@ public static class Resources
     private static string Get(string name)
         => ResourceManager.GetString(name, Culture) ?? name;
 
-    public static string Common_AppName => Get(nameof(Common_AppName));
     public static string Common_Error => Get(nameof(Common_Error));
     public static string Common_Save => Get(nameof(Common_Save));
     public static string Common_Cancel => Get(nameof(Common_Cancel));
@@ -72,7 +71,6 @@ public static class Resources
 
     public static string Tray_Tooltip_Running => Get(nameof(Tray_Tooltip_Running));
     public static string Tray_Menu_Open => Get(nameof(Tray_Menu_Open));
-    public static string Tray_Menu_AutoStart => Get(nameof(Tray_Menu_AutoStart));
     public static string Tray_Menu_Exit => Get(nameof(Tray_Menu_Exit));
     public static string Tray_Menu_MonitoringActive => Get(nameof(Tray_Menu_MonitoringActive));
     public static string Tray_Menu_MonitoringInactive => Get(nameof(Tray_Menu_MonitoringInactive));
@@ -85,15 +83,12 @@ public static class Resources
     public static string Msg_DeviceDisconnected => Get(nameof(Msg_DeviceDisconnected));
 
     public static string Msg_Error_SwitchInputFailed => Get(nameof(Msg_Error_SwitchInputFailed));
-    public static string Msg_Error_NotSupported => Get(nameof(Msg_Error_NotSupported));
     public static string Msg_Error_ConfigLoadFailed => Get(nameof(Msg_Error_ConfigLoadFailed));
     public static string Msg_Error_SettingsSaveFailed => Get(nameof(Msg_Error_SettingsSaveFailed));
     public static string Msg_Error_SettingsSaveCanceled => Get(nameof(Msg_Error_SettingsSaveCanceled));
 
     public static string Msg_Error_LinuxUsbWatcher => Get(nameof(Msg_Error_LinuxUsbWatcher));
     public static string Msg_Error_UdevadmScanFailed => Get(nameof(Msg_Error_UdevadmScanFailed));
-    public static string Msg_Error_DetectMonitorsFailed => Get(nameof(Msg_Error_DetectMonitorsFailed));
-    public static string Msg_Error_SetInputSourceFailed => Get(nameof(Msg_Error_SetInputSourceFailed));
     public static string Msg_Error_DdcutilExited => Get(nameof(Msg_Error_DdcutilExited));
     public static string Msg_Error_DdcutilTimedOut => Get(nameof(Msg_Error_DdcutilTimedOut));
 
@@ -103,7 +98,6 @@ public static class Resources
 
     public static string Msg_Error_NoValidMonitorSelected => Get(nameof(Msg_Error_NoValidMonitorSelected));
     public static string Msg_Error_SelectedUsbMissingVidPid => Get(nameof(Msg_Error_SelectedUsbMissingVidPid));
-    public static string Msg_Error_InputSourceZero => Get(nameof(Msg_Error_InputSourceZero));
 
     public static string Msg_Status_Saved => Get(nameof(Msg_Status_Saved));
     public static string Msg_Status_Opened => Get(nameof(Msg_Status_Opened));

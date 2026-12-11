@@ -363,10 +363,6 @@ public sealed class LinuxMonitorControllerTests
         Assert.NotEqual(Resources.Msg_Status_CommandSent, vm.Status);
         Assert.Contains("DDC bus 1 NACK", vm.Status);
 
-        await vm.SwitchInputCommand.ExecuteAsync(null);
-        Assert.NotEqual(Resources.Msg_Status_CommandSent, vm.Status);
-        Assert.Contains("DDC bus 1 NACK", vm.Status);
-
         await vm.HandleUsbDeviceChangedAsync(new UsbDeviceChangedEventArgs(
             UsbDeviceChangeType.Added,
             new UsbDeviceInfo("usb-1", "Receiver", "046D", "C52B")));

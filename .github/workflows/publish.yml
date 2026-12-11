@@ -36,6 +36,10 @@ jobs:
         fi
         test -s ".github/release-notes/${GITHUB_REF_NAME}.md"
 
+    - name: Run Automated Tests
+      run: |
+        dotnet test PortPilot-Project.slnx -c Release
+
     # --- Windows Builds (build on Linux) ---
     
     # 1. Windows Standalone (include runtime)

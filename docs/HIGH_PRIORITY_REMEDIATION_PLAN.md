@@ -314,19 +314,19 @@ Relevant files:
 
 ### Tasks
 
-- [ ] Add a `dotnet test` step to `.github/workflows/publish.yml` before packaging and releasing.
-- [ ] Update same-major NuGet packages: `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, and `Avalonia.Fonts.Inter` (`11.3.20` -> `11.3.23`), `System.Management` (`10.0.11` -> `10.0.16`), `Microsoft.NET.Test.Sdk` (`17.14.1` -> `17.14.2`), and `xunit.runner.visualstudio` (`3.1.4` -> `3.1.5`).
-- [ ] Remove deprecated `Avalonia.Diagnostics` (currently unused because `AttachDevTools()` is never called) or replace it with `AvaloniaUI.DiagnosticsSupport`.
-- [ ] Remove unused dead code (`SwitchInputAsync`, `CanSwitchInput`, and unused resource keys if confirmed unnecessary) and explicitly set `Mode=OneWay` on the `DebugLogText` binding in `Views/MainWindow.axaml`.
-- [ ] Guard `MainWindowViewModel` initialization with `Design.IsDesignMode` so the Avalonia designer does not run real configuration, WMI, or `udevadm` calls.
-- [ ] Merge the duplicate `Windows_NT` and non-`Windows_NT` `PropertyGroup` blocks in `PortPilot-Project.csproj`.
-- [ ] Align `Properties/PublishProfiles/For Windows.pubxml` (`win-x86`) with CI (`win-x64`), and remove tracked `.csproj.user` / `*.pubxml.user` files from Git while ensuring `.gitignore` ignores them.
+- [x] Add a `dotnet test` step to `.github/workflows/publish.yml` before packaging and releasing.
+- [x] Update same-major NuGet packages: `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, and `Avalonia.Fonts.Inter` (`11.3.20` -> `11.3.23`), `System.Management` (`10.0.11` -> `10.0.16`), `Microsoft.NET.Test.Sdk` (`17.14.1` -> `17.14.2`), and `xunit.runner.visualstudio` (`3.1.4` -> `3.1.5`).
+- [x] Remove deprecated `Avalonia.Diagnostics` (currently unused because `AttachDevTools()` is never called) or replace it with `AvaloniaUI.DiagnosticsSupport`.
+- [x] Remove unused dead code (`SwitchInputAsync`, `CanSwitchInput`, and unused resource keys if confirmed unnecessary) and explicitly set `Mode=OneWay` on the `DebugLogText` binding in `Views/MainWindow.axaml`.
+- [x] Guard `MainWindowViewModel` initialization with `Design.IsDesignMode` so the Avalonia designer does not run real configuration, WMI, or `udevadm` calls.
+- [x] Merge the duplicate `Windows_NT` and non-`Windows_NT` `PropertyGroup` blocks in `PortPilot-Project.csproj`.
+- [x] Align `Properties/PublishProfiles/For Windows.pubxml` (`win-x86`) with CI (`win-x64`), and remove tracked `.csproj.user` / `*.pubxml.user` files from Git while ensuring `.gitignore` ignores them.
 
 ### Acceptance Criteria
 
-- [ ] `dotnet test` runs in CI and passes.
-- [ ] `dotnet list PortPilot-Project.slnx package --vulnerable --include-transitive` reports zero vulnerabilities.
-- [ ] `dotnet list PortPilot-Project.csproj package --deprecated --include-transitive` reports zero deprecated packages.
+- [x] `dotnet test` runs in CI and passes.
+- [x] `dotnet list PortPilot-Project.slnx package --vulnerable --include-transitive` reports zero vulnerabilities.
+- [x] `dotnet list PortPilot-Project.csproj package --deprecated --include-transitive` reports zero deprecated packages.
 
 ## Batch 7: Major Framework Upgrades (Avalonia 12 and xUnit v3)
 
@@ -374,8 +374,8 @@ Use this section to hand work between agents.
 | 0 | Complete | `11ff3ce` | Added a headless xUnit regression project with fixtures, fakes, and temp config support. |
 | 1 | Implemented | `fbc0938` | Automated tests pass; Linux hardware smoke tests remain. Release notes: `v1.1.2.md`. |
 | 2 | Complete | `be3f28e` | Atomic snapshot saves, companion `.lock` interprocess coordination, Settings error handling, deferred-restart language sync, and I18N parity tests complete. |
-| 3 | Complete | | Bounded `ddcutil` process execution via `ArgumentList`, bus validation, `DdcCommandException`, per-bus queue serialization with redundant request coalescing, and shutdown disposal complete. |
+| 3 | Complete | `ed6c713` | Bounded `ddcutil` process execution via `ArgumentList`, bus validation, `DdcCommandException`, per-bus queue serialization with redundant request coalescing, and shutdown disposal complete. |
 | 4 | Not started | | |
 | 5 | Not started | | |
-| 6 | Not started | | |
+| 6 | Complete | | Added CI `dotnet test` gate, updated same-major NuGet packages, removed deprecated `Avalonia.Diagnostics` and dead code/resources, added `Design.IsDesignMode` guard, and aligned `win-x64` publish profiles. |
 | 7 | Not started | | |

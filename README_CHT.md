@@ -197,6 +197,7 @@ ddcutil detect
 注意：
 - Windows monitorId 格式範例："10001:0" (HMONITOR:Index)
 - Linux monitorId 格式範例："1" (I2C Bus Number)
+- 設定檔採用同目錄暫存檔原子替換寫入，並透過同資料夾下的 `config.json.lock` 協調並行存檔，避免寫入中斷造成設定損毀。
 
 ### 設定值說明
 
