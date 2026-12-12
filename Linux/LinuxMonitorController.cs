@@ -378,7 +378,7 @@ public sealed class LinuxMonitorController : IMonitorController
         }
 
         if (startPump)
-            _ = Task.Run(() => RunBusPumpAsync(normalizedBus, busState));
+            _ = Task.Run(() => RunBusPumpAsync(normalizedBus, busState), CancellationToken.None);
 
         return waiterTask;
     }

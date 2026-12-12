@@ -1,0 +1,13 @@
+root = true
+
+[*.cs]
+# Check resource ownership, asynchronous operations and process arguments.
+dotnet_diagnostic.CA2000.severity = warning
+dotnet_diagnostic.CA2012.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA2025.severity = warning
+dotnet_diagnostic.CA3006.severity = warning
+
+[tests/**/*.cs]
+# Allow test doubles to transfer ownership to the component under test.
+dotnet_diagnostic.CA2000.severity = suggestion

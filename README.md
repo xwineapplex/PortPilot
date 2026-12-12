@@ -38,8 +38,20 @@ the active computer automatically.
   - Closing the window (X) minimizes to the tray by default
   - Tray menu can quickly toggle Monitoring Active / Inactive
 - Debug mode:
-  - Records raw USB events and debug logs only when enabled
+  - Keeps the latest 200 log lines, including USB events processed while enabled
   - Debug logs can be saved to a file (debug-log.txt)
+
+### Monitoring behavior
+
+PortPilot scans for connected USB devices in the background when you enable monitoring.
+The scan populates the device list without triggering rules. If the scan fails, PortPilot
+still tries to monitor new events. If monitoring cannot start, the switch returns to off
+and the status shows the error.
+
+During a burst, PortPilot keeps the latest pending connection and disconnection for each
+device, so rules that act in only one direction still work. The queue holds up to 128
+pending changes. When full, it drops the oldest pending change. Turning monitoring off
+discards pending changes.
 
 ## Supported Platforms & Requirements
 

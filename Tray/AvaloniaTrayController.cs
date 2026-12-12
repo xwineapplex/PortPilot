@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -13,59 +14,73 @@ namespace PortPilot_Project.Tray;
 
 public sealed class AvaloniaTrayController : ITrayController
 {
-    private readonly Func<MainWindowViewModel> _getViewModel;
-    private TrayIcon? _trayIcon;
-    private NativeMenuItem? _monitoringMenuItem;
+    /// <summary>
+    /// Create the tray icon and its monitoring menu binding when a desktop is available.
+    /// </summary>
+    internal delegate (INotifyPropertyChanged ViewModel, IDisposable Icon, Action Refresh)? TrayFactory();
+
+    private TrayFactory? _createTray;
+    private readonly Action<Action> _post;
+    private INotifyPropertyChanged? _viewModel;
+    private IDisposable? _trayIcon;
+    private Action? _refreshMonitoring;
+    private volatile bool _disposed;
 
     public AvaloniaTrayController(Func<MainWindowViewModel> getViewModel)
     {
-        _getViewModel = getViewModel;
+        _createTray = () => Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime
+            ? CreateTrayIcon(getViewModel())
+            : null;
+        _post = action => Dispatcher.UIThread.Post(action);
+    }
+
+    internal AvaloniaTrayController(TrayFactory createTray, Action<Action> post)
+    {
+        _createTray = createTray;
+        _post = post;
     }
 
     public void Initialize()
     {
-        if (Application.Current is null)
+        if (_createTray?.Invoke() is not { } tray)
             return;
 
-        if (Application.Current.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime)
-            return;
-
-        _trayIcon ??= CreateTrayIcon();
-        _trayIcon.IsVisible = true;
-
-        var vm = _getViewModel();
-        vm.PropertyChanged += (_, e) =>
+        if (_disposed)
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.IsMonitoringEnabled))
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (_monitoringMenuItem is not null)
-                    {
-                        _monitoringMenuItem.IsChecked = vm.IsMonitoringEnabled;
-                        _monitoringMenuItem.Header = GetMonitoringHeader(vm.IsMonitoringEnabled);
-                    }
-                });
-            }
-        };
+            tray.Icon.Dispose();
+            return;
+        }
+
+        _createTray = null;
+        _trayIcon = tray.Icon;
+        _refreshMonitoring = tray.Refresh;
+        _viewModel = tray.ViewModel;
+        _viewModel.PropertyChanged += OnPropertyChanged;
+    }
+
+    private void OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsMonitoringEnabled))
+            Post(() => _refreshMonitoring?.Invoke());
+    }
+
+    private void Post(Action action)
+    {
+        if (_disposed)
+            return;
+
+        _post(() =>
+        {
+            if (!_disposed)
+                action();
+        });
     }
 
     private static string GetMonitoringHeader(bool enabled)
         => enabled ? Resources.Tray_Menu_MonitoringActive : Resources.Tray_Menu_MonitoringInactive;
 
-    private TrayIcon CreateTrayIcon()
+    private (INotifyPropertyChanged, IDisposable, Action) CreateTrayIcon(MainWindowViewModel vm)
     {
-        var vm = _getViewModel();
-
-        var windowIcon = LoadTrayWindowIcon();
-        var icon = new TrayIcon
-        {
-            ToolTipText = Resources.Tray_Tooltip_Running,
-            Icon = windowIcon,
-        };
-
-        icon.Clicked += (_, __) => ShowWindow();
-
         var menu = new NativeMenu();
 
         var open = new NativeMenuItem(Resources.Tray_Menu_Open)
@@ -73,7 +88,7 @@ public sealed class AvaloniaTrayController : ITrayController
             Command = vm.ShowWindowCommand,
         };
 
-        _monitoringMenuItem = new NativeMenuItem(GetMonitoringHeader(vm.IsMonitoringEnabled))
+        var monitoring = new NativeMenuItem(GetMonitoringHeader(vm.IsMonitoringEnabled))
         {
             ToggleType = NativeMenuItemToggleType.CheckBox,
             IsChecked = vm.IsMonitoringEnabled,
@@ -86,12 +101,31 @@ public sealed class AvaloniaTrayController : ITrayController
         };
 
         menu.Items.Add(open);
-        menu.Items.Add(_monitoringMenuItem);
+        menu.Items.Add(monitoring);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exit);
 
-        icon.Menu = menu;
-        return icon;
+        void RefreshMonitoring()
+        {
+            monitoring.IsChecked = vm.IsMonitoringEnabled;
+            monitoring.Header = GetMonitoringHeader(vm.IsMonitoringEnabled);
+        }
+
+        var icon = new TrayIcon();
+        try
+        {
+            icon.ToolTipText = Resources.Tray_Tooltip_Running;
+            icon.Icon = LoadTrayWindowIcon();
+            icon.Clicked += (_, _) => ShowWindow();
+            icon.Menu = menu;
+            icon.IsVisible = true;
+            return (vm, icon, RefreshMonitoring);
+        }
+        catch
+        {
+            icon.Dispose();
+            throw;
+        }
     }
 
     private static WindowIcon? LoadTrayWindowIcon()
@@ -111,7 +145,7 @@ public sealed class AvaloniaTrayController : ITrayController
 
     public void ShowWindow()
     {
-        Dispatcher.UIThread.Post(() =>
+        Post(() =>
         {
             var win = MainWindow.Current;
             if (win is null)
@@ -127,12 +161,12 @@ public sealed class AvaloniaTrayController : ITrayController
 
     public void HideWindow()
     {
-        Dispatcher.UIThread.Post(() => MainWindow.Current?.Hide());
+        Post(() => MainWindow.Current?.Hide());
     }
 
     public void ExitApplication()
     {
-        Dispatcher.UIThread.Post(() =>
+        Post(() =>
         {
             if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
                 desktop.Shutdown();
@@ -141,8 +175,17 @@ public sealed class AvaloniaTrayController : ITrayController
 
     public void Dispose()
     {
-        if (_trayIcon is not null)
-            _trayIcon.IsVisible = false;
+        if (_disposed)
+            return;
+
+        _disposed = true;
+        _createTray = null;
+        if (_viewModel is not null)
+            _viewModel.PropertyChanged -= OnPropertyChanged;
+        _viewModel = null;
+        _refreshMonitoring = null;
+        var icon = _trayIcon;
         _trayIcon = null;
+        icon?.Dispose();
     }
 }

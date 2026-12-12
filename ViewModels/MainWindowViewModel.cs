@@ -22,65 +22,21 @@ namespace PortPilot_Project.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase, IDisposable
 {
-    private readonly object _lifecycleGate = new();
     private readonly IMonitorController _monitorController;
     private readonly IUsbWatcher _usbWatcher;
     private readonly ConfigStore _configStore;
     private readonly Task _initializationTask;
-    private bool _watcherSubscribed;
     private int _shutdownStarted;
 
     private AppConfig _config = new();
 
     public ObservableCollection<MonitorInfo> Monitors { get; } = new();
-    public ObservableCollection<UsbDeviceInfo> RecentUsbEvents { get; } = new();
     public ObservableCollection<UsbTriggerRule> Rules { get; } = new();
     private readonly LinkedList<UsbDeviceInfo> _recentUsbForTargets = new();
     private const int RecentUsbForTargetsLimit = 50;
 
-    // Cancel previous toggle when monitoring state changes rapidly.
-    private CancellationTokenSource? _monitoringToggleCts;
-
     [ObservableProperty]
     private bool isDebugMode;
-
-    // Use an explicit property for monitoring state.
-
-    private bool _isMonitoringEnabled;
-    public bool IsMonitoringEnabled
-    {
-        get => _isMonitoringEnabled;
-        set
-        {
-            if (IsShuttingDown)
-                return;
-
-            if (SetProperty(ref _isMonitoringEnabled, value))
-            {
-                CancellationTokenSource? previousCts;
-                CancellationTokenSource cts;
-                lock (_lifecycleGate)
-                {
-                    if (IsShuttingDown)
-                        return;
-
-                    previousCts = _monitoringToggleCts;
-                    cts = new CancellationTokenSource();
-                    _monitoringToggleCts = cts;
-                }
-
-                previousCts?.Cancel();
-                previousCts?.Dispose();
-
-                _ = Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    if (cts.Token.IsCancellationRequested || IsShuttingDown)
-                        return;
-                    await SetMonitoringEnabledAsync(value, cts.Token);
-                });
-            }
-        }
-    }
 
     public ObservableCollection<string> DebugLog { get; } = new();
 
@@ -107,16 +63,13 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             return;
 
         var line = $"[{DateTime.Now:HH:mm:ss.fff}] {message}";
-        // Ensure UI-thread collection updates.
-        Dispatcher.UIThread.Post(() =>
-        {
-            DebugLog.Insert(0, line);
-            if (DebugLog.Count > 200)
-                DebugLog.RemoveAt(DebugLog.Count - 1);
+        // Update the bounded log on the same UI context as the event consumer.
+        DebugLog.Insert(0, line);
+        if (DebugLog.Count > 200)
+            DebugLog.RemoveAt(DebugLog.Count - 1);
 
-            _debugLogTextCache = null;
-            OnPropertyChanged(nameof(DebugLogText));
-        });
+        _debugLogTextCache = null;
+        OnPropertyChanged(nameof(DebugLogText));
     }
 
     [ObservableProperty]
@@ -211,7 +164,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     internal Task InitializationTask => _initializationTask;
 
-    private bool IsShuttingDown => Volatile.Read(ref _shutdownStarted) != 0;
+    private bool IsShuttingDown => IsExiting || Volatile.Read(ref _shutdownStarted) != 0;
 
     private static IMonitorController CreateMonitorController()
     {
@@ -241,15 +194,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (IsShuttingDown)
             return;
 
-        lock (_lifecycleGate)
-        {
-            if (IsShuttingDown)
-                return;
-
-            _usbWatcher.DeviceChanged += OnUsbDeviceChanged;
-            _watcherSubscribed = true;
-        }
-
         await RefreshMonitorsAsync();
 
         if (IsShuttingDown)
@@ -273,8 +217,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                                    ?? InputSourceOptions.Skip(1).FirstOrDefault()
                                    ?? InputSourceOptions.FirstOrDefault();
 
-        // Apply persisted monitoring state after config load.
-        IsMonitoringEnabled = _config.MonitoringEnabled;
+        await InitializeMonitoringAsync();
 
         Log($"InitializeAsync done: Monitors={Monitors.Count}, SelectedMonitorId='{SelectedMonitor?.Id ?? "null"}', InputSource=0x{InputSource:X2}");
         }
@@ -283,131 +226,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             Log($"InitializeAsync failed: {ex}");
             Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
         }
-    }
-
-    private void OnUsbDeviceChanged(object? sender, UsbDeviceChangedEventArgs e)
-    {
-        if (!IsMonitoringEnabled || IsShuttingDown)
-            return;
-
-        _ = Dispatcher.UIThread.InvokeAsync(() => HandleUsbDeviceChangedAsync(e));
-    }
-
-    internal async Task HandleUsbDeviceChangedAsync(UsbDeviceChangedEventArgs e)
-    {
-        try
-        {
-            if (!IsMonitoringEnabled || IsShuttingDown)
-                return;
-
-            Log($"USB {e.ChangeType} Name='{e.Device.Name}' Vid={e.Device.Vid ?? "null"} Pid={e.Device.Pid ?? "null"}");
-            Log($"USB DeviceId='{e.Device.DeviceId}'");
-
-            if (IsDebugMode)
-                RecentUsbEvents.Insert(0, e.Device);
-
-            DiffUpdateUsbTargets(e.Device);
-
-            var deviceLabel = e.Device.Name ?? e.Device.DeviceId;
-            Status = e.ChangeType == UsbDeviceChangeType.Added
-                ? string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceConnected, deviceLabel)
-                : string.Format(CultureInfo.CurrentUICulture, Resources.Msg_DeviceDisconnected, deviceLabel);
-
-            await ApplyRulesAsync(e.ChangeType, e.Device);
-        }
-        catch (Exception ex)
-        {
-            Log($"USB event handler failed: {ex}");
-        }
-    }
-
-    private async Task SetMonitoringEnabledAsync(bool enabled, CancellationToken cancellationToken)
-    {
-        if (cancellationToken.IsCancellationRequested || IsShuttingDown)
-            return;
-
-        if (enabled)
-        {
-            try
-            {
-                // Restart watcher cleanly.
-                _usbWatcher.Stop();
-
-                if (cancellationToken.IsCancellationRequested || IsShuttingDown)
-                    return;
-
-                // Reset history and repopulate from a single scan for UI correction.
-                _recentUsbForTargets.Clear();
-
-                // Rebuild the UI list from scratch to reflect the scan.
-                UsbTargets.Clear();
-
-                try
-                {
-                    var initialDevices = _usbWatcher.GetConnectedDevices();
-                    foreach (var device in initialDevices)
-                    {
-                        if (IsDebugMode)
-                            RecentUsbEvents.Insert(0, device);
-                        DiffUpdateUsbTargets(device);
-                    }
-                    Log($"Enable scan found {initialDevices.Count} devices");
-                }
-                catch (Exception ex)
-                {
-                    Log($"Enable scan failed: {ex}");
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                lock (_lifecycleGate)
-                {
-                    if (IsShuttingDown)
-                        return;
-
-                    _usbWatcher.Start();
-                }
-                Status = Resources.Msg_Status_MonitoringStarted;
-                Log("USB watcher started (enabled)");
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                if (IsShuttingDown)
-                    return;
-
-                Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
-                Log($"USB watcher start failed: {ex}");
-
-                // Revert UI state on failure.
-                if (IsMonitoringEnabled)
-                    IsMonitoringEnabled = false;
-            }
-        }
-        else
-        {
-            try
-            {
-                // Stop watcher safely (idempotent).
-                _usbWatcher.Stop();
-                Status = Resources.Msg_Status_MonitoringStopped;
-                Log("USB watcher stopped (disabled)");
-            }
-            catch (Exception ex)
-            {
-                Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
-                Log($"USB watcher stop failed: {ex}");
-            }
-        }
-
-        if (cancellationToken.IsCancellationRequested || IsShuttingDown)
-            return;
-
-        // Persist the final watcher state and keep Status as the service state.
-        _config.MonitoringEnabled = IsMonitoringEnabled;
-        await SaveConfigAsync(updateStatus: false);
     }
 
     private async Task LoadConfigAsync()
@@ -459,7 +277,10 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             ?? $"0x{code.Value:X2}";
     }
 
-    private async Task SaveConfigAsync(bool updateStatus = true)
+    private async Task SaveConfigAsync(
+        bool updateStatus = true,
+        bool preserveError = false,
+        CancellationToken cancellationToken = default)
     {
         try
         {
@@ -469,16 +290,24 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 _config.LastSelectedMonitorId = SelectedMonitor.Id;
             if (InputSource != 0)
                 _config.LastInputSource = InputSource;
-            await _configStore.SaveAsync(_config);
+            await _configStore.SaveAsync(_config, cancellationToken);
 
             if (updateStatus)
                 Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Status_Saved, _configStore.ConfigPath);
 
             Log("SaveConfig: done");
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Let the latest monitoring transition save the final state.
+        }
         catch (Exception ex)
         {
-            Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            var error = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_Prefix, ex.Message);
+            Status = preserveError ? $"{Status}{Environment.NewLine}{error}" : error;
             Log($"SaveConfig failed: {ex}");
         }
     }
@@ -651,7 +480,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
              OnPropertyChanged(nameof(RulesDisplay));
              Log($"RefreshMonitors: {Monitors.Count} monitor(s)");
              if (Monitors.Count > 0)
-                 Log($"First monitor: Id=''Monitors[0].Id'', Name=''Monitors[0].Name''");
+                 Log($"First monitor: Id='{Monitors[0].Id}', Name='{Monitors[0].Name}'");
          }
          catch (Exception ex)
          {
@@ -694,7 +523,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task ApplyRulesAsync(UsbDeviceChangeType changeType, UsbDeviceInfo device)
+    private async Task ApplyRulesAsync(
+        UsbDeviceChangeType changeType, UsbDeviceInfo device, CancellationToken cancellationToken)
     {
         if (Rules.Count == 0)
             return;
@@ -722,11 +552,16 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
                 device.Pid,
                 changeType,
                 action.InputSource);
-            await _monitorController.SetInputSourceAsync(action.MonitorId!, action.InputSource);
-            Status = Resources.Msg_Status_RuleApplied;
+            await _monitorController.SetInputSourceAsync(
+                action.MonitorId!, action.InputSource, cancellationToken);
+            if (!cancellationToken.IsCancellationRequested && !IsShuttingDown)
+                Status = Resources.Msg_Status_RuleApplied;
          }
          catch (Exception ex)
          {
+             if (cancellationToken.IsCancellationRequested || IsShuttingDown)
+                 return;
+
              Status = string.Format(CultureInfo.CurrentUICulture, Resources.Msg_Error_SwitchInputFailed, ex.Message);
              Log($"ApplyRules switch failed: {ex}");
          }
@@ -854,7 +689,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
             SelectedUsbDevice = UsbTargets.FirstOrDefault();
     }
 
-    private bool _isExiting;
+    private volatile bool _isExiting;
 
     public bool MinimizeToTrayOnClose
     {
@@ -869,7 +704,14 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public void MarkExiting() => _isExiting = true;
+    public void MarkExiting()
+    {
+        lock (_monitoringGate)
+        {
+            _isExiting = true;
+            _transitionCts?.Cancel();
+        }
+    }
     public bool IsExiting => _isExiting;
 
     public void RequestShowWindow()
@@ -894,7 +736,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
     private async Task ExitApplicationAsync()
     {
         MarkExiting();
-        await SaveConfigAsync(updateStatus: false);
+        if (_monitoringReady)
+            await SaveConfigAsync(updateStatus: false);
         if (TrayAccess.ExitApplication is { } exit)
             exit();
     }
@@ -907,39 +750,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0)
             return;
 
-        CancellationTokenSource? monitoringToggleCts;
-        lock (_lifecycleGate)
-        {
-            monitoringToggleCts = _monitoringToggleCts;
-            _monitoringToggleCts = null;
-
-            if (_watcherSubscribed)
-            {
-                _usbWatcher.DeviceChanged -= OnUsbDeviceChanged;
-                _watcherSubscribed = false;
-            }
-        }
-
-        monitoringToggleCts?.Cancel();
-        monitoringToggleCts?.Dispose();
-
-        try
-        {
-            _usbWatcher.Stop();
-        }
-        catch
-        {
-            // Continue disposal when stopping an already-failed watcher throws.
-        }
-
-        try
-        {
-            _usbWatcher.Dispose();
-        }
-        catch
-        {
-            // Keep application shutdown deterministic when watcher disposal fails.
-        }
+        ShutdownMonitoring();
 
         try
         {
@@ -977,7 +788,9 @@ public partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
         public void Start() { }
         public void Stop() { }
-        public List<UsbDeviceInfo> GetConnectedDevices() => new();
+        public Task<IReadOnlyList<UsbDeviceInfo>> GetConnectedDevicesAsync(
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<UsbDeviceInfo>>(Array.Empty<UsbDeviceInfo>());
         public void Dispose() { }
     }
 }

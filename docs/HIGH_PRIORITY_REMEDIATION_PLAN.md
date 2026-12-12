@@ -271,34 +271,78 @@ Goal: Complete the medium-priority work that interacts with the high-priority fi
 
 ### Tasks
 
-- [ ] Replace monitoring toggle fire-and-forget callbacks with one serialized, cancelable state
+- [x] Replace monitoring toggle fire-and-forget callbacks with one serialized, cancelable state
       transition pipeline.
-- [ ] Persist the actual final watcher state, not the requested state of an obsolete transition.
-- [ ] Process USB rule events through a bounded `Channel` or equivalent single-consumer queue.
-- [ ] Define overflow behavior and coalesce stale add/remove transitions.
-- [ ] Cap or remove `RecentUsbEvents`; use a fixed-size buffer if it remains useful.
-- [ ] Move Windows WMI and Linux `udevadm info --export-db` scans off the UI thread.
-- [ ] Measure idle CPU before and after changing the one-second WMI polling queries.
-- [ ] Remove the ineffective `AppDomain.UnhandledException` suppression and handle cancellation at
+- [x] Persist the confirmed watcher state after the latest transition.
+- [x] Process USB rule events through a bounded `Channel` or equivalent single-consumer queue.
+- [x] Define overflow behavior and coalesce stale add/remove transitions.
+- [x] Remove the unbounded `RecentUsbEvents` collection.
+- [x] Move Windows WMI and Linux `udevadm info --export-db` scans off the UI thread.
+- [x] Measure idle CPU before and after changing the one-second WMI polling queries.
+- [x] Remove the ineffective `AppDomain.UnhandledException` suppression and handle cancellation at
       the originating task or dispatcher boundary.
-- [ ] Align all Avalonia package versions.
-- [ ] Enable a focused CI analyzer set for disposal, async correctness, and process handling.
-- [ ] Fix the premature `CancellationTokenSource` disposal race in `MainWindowViewModel.IsMonitoringEnabled` and `Dispose()` (capture `CancellationToken` before queuing `UIThread.InvokeAsync` and guard against `ObjectDisposedException`).
-- [ ] Prevent monitoring-start failure rollback from re-entering `SetMonitoringEnabledAsync(false)` and overwriting the error `Status` message.
-- [ ] Fix the literal string interpolation typo in `MainWindowViewModel.RefreshMonitorsAsync` (`"First monitor: Id=''Monitors[0].Id'', Name=''Monitors[0].Name''"`).
-- [ ] Dispose each `ManagementBaseObject` yielded by `WinUsbWatcher.GetConnectedDevices()`.
-- [ ] Update `LinuxUsbWatcher.GetConnectedDevices()` to use `ProcessStartInfo.ArgumentList` and a bounded timeout when moving it off the UI thread.
-- [ ] Unsubscribe `vm.PropertyChanged` and dispose `_trayIcon` in `AvaloniaTrayController.Dispose()`.
-- [ ] Set `UseShellExecute = false` in `AppRestart.RestartApplication()` so relaunching the binary works reliably on Linux.
+- [x] Align the four core Avalonia packages using one version property. Keep the separately
+      published DataGrid on its compatible 11.3 patch as documented below.
+- [x] Enable a focused CI analyzer set for disposal, async correctness, and process handling.
+- [x] Keep the transition cancellation source alive until its owner finishes. Capture tokens
+      before dispatching work and remove the per-toggle dispatcher callback.
+- [x] Roll back a failed start without scheduling a stop that overwrites the error status.
+- [x] Log the detected monitor ID and name in `MainWindowViewModel.RefreshMonitorsAsync`.
+- [x] Dispose each `ManagementBaseObject` yielded by `WinUsbWatcher.GetConnectedDevicesAsync()`.
+- [x] Update `LinuxUsbWatcher.GetConnectedDevicesAsync()` to use `ProcessStartInfo.ArgumentList` and a bounded timeout when moving it off the UI thread.
+- [x] Unsubscribe `vm.PropertyChanged` and dispose `_trayIcon` in `AvaloniaTrayController.Dispose()`.
+- [x] Set `UseShellExecute = false` in `AppRestart.RestartApplication()` so relaunching the binary works reliably on Linux.
 
 ### Acceptance Criteria
 
-- [ ] A rapid monitoring-toggle test always converges on the final requested state.
-- [ ] Rapidly toggling monitoring or disposing during a pending toggle never throws `ObjectDisposedException`.
-- [ ] Watcher startup failure preserves the visible error `Status` while reverting the toggle state.
-- [ ] USB event storms have bounded memory and task counts.
-- [ ] Initial device scanning does not block the UI dispatcher.
-- [ ] Idle CPU and memory remain stable during an extended monitoring run.
+- [x] A rapid monitoring-toggle test always converges on the final requested state.
+- [x] Rapidly toggling monitoring or disposing during a pending toggle never throws `ObjectDisposedException`.
+- [x] Watcher startup failure preserves the visible error `Status` while reverting the toggle state.
+- [x] USB event storms have bounded memory and task counts.
+- [x] Initial device scanning does not block the UI dispatcher.
+- [x] Idle CPU and memory remain stable during an extended monitoring run (Windows watcher
+      sample below).
+
+### Implementation and verification notes (2026-12-13)
+
+- The switch, tray and startup share one transition loop. Each monitoring session owns a
+  128-entry queue. Coalesce pending changes by device ID and direction, keeping the latest
+  occurrence in order. Evict the oldest pending entry on overflow. A stop discards pending
+  entries and cancels the active rule. Debug logging retains 200 lines.
+- The initial inventory runs off the UI thread. Linux uses a ten-second timeout and allows
+  up to two more seconds to drain the process and streams. Windows checks cancellation
+  between WMI calls. An inventory failure still allows live monitoring.
+- The [NuGet DataGrid index](https://api.nuget.org/v3-flatcontainer/avalonia.controls.datagrid/index.json)
+  lists 11.3.13 as the highest 11.3 release. The four core packages share 11.3.23.
+  Keep this patch difference to avoid downgrading core packages or starting Batch 7.
+- The tests cover 1,000 rapid toggles, cancellation during scan and save, simultaneous
+  watcher and persistence failures, delayed session callbacks, and a 10,000-event burst
+  with the first rule blocked. CI checks the Release build with warnings treated as errors.
+- Local verification on .NET SDK 10.0.401 produced zero warnings in Debug and Release.
+  All 94 tests passed in Debug and in five consecutive Release runs, including 49 new
+  cases since the 45-test baseline at `b0835df`.
+
+#### Windows idle measurements
+
+On Windows build 26300 with 16 logical processors, compare two one-second subscriptions
+(A) with a single filtered one-second subscription (B). Each trial had four seconds of
+warm-up and 30 seconds of sampling. CPU is the combined share of machine capacity used
+by all `WmiPrvSE` processes, so other WMI clients can affect the readings.
+
+| Trial order | A | B | B | A | No subscription |
+|---|---:|---:|---:|---:|---:|
+| CPU | 2.91% | 1.41% | 1.43% | 2.89% | 0.03% |
+
+Mean WMI host CPU fell from 2.90% to 1.42% in this comparison. A separate .NET 10
+Release harness ran the Windows watcher for 300 seconds after a five-second warm-up,
+sampling every 30 seconds. The initial scan took 343 ms. The harness used 0.0033% of
+machine CPU on average, excluding WMI hosts. Private bytes ranged from 8.23 to 8.69 MiB.
+Handle count rose from 295 to 345 and dropped to 285 after forced garbage collection.
+Repeated stop, restart and disposal succeeded.
+
+These observations cover the idle watcher on one Windows machine. Full desktop soak
+testing, physical USB event delivery on both platforms and a Linux hardware run remain
+manual checks.
 
 ## Batch 6: CI, Code Hygiene, and Same-Major Dependency Updates
 
@@ -378,6 +422,6 @@ Use this section to hand work between agents.
 | 2 | Complete | `be3f28e` | Atomic snapshot saves, companion `.lock` interprocess coordination, Settings error handling, deferred-restart language sync, and I18N parity tests complete. |
 | 3 | Complete | `ed6c713` | Bounded `ddcutil` process execution via `ArgumentList`, bus validation, `DdcCommandException`, per-bus queue serialization with redundant request coalescing, and shutdown disposal complete. |
 | 4 | Not started | | |
-| 5 | Not started | | |
+| 5 | Implemented | `fix: serialize monitoring transitions and bound USB event processing` | Serialized monitoring, bounded USB rules, background scans, WMI measurements, tray/restart cleanup and CI analyzers. See the Batch 5 verification notes for hardware coverage. |
 | 6 | Complete | `78b34f3` | Added CI `dotnet test` gate, updated same-major NuGet packages, removed deprecated `Avalonia.Diagnostics` and dead code/resources, added `Design.IsDesignMode` guard, and aligned `win-x64` publish profiles. Release notes: `v1.1.3.md`. |
 | 7 | Not started | | |

@@ -38,7 +38,8 @@ jobs:
 
     - name: Run Automated Tests
       run: |
-        dotnet test PortPilot-Project.slnx -c Release
+        dotnet build PortPilot-Project.slnx -c Release -warnaserror
+        dotnet test PortPilot-Project.slnx -c Release --no-build
 
     # --- Windows Builds (build on Linux) ---
     

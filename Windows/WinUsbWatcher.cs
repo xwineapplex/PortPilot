@@ -1,49 +1,37 @@
 using System;
 using System.Collections.Generic;
 using System.Management;
-using System.Text.RegularExpressions;
 using System.Runtime.Versioning;
+using System.Threading;
+using System.Threading.Tasks;
 using PortPilot_Project.Abstractions;
 
 namespace PortPilot_Project.Windows;
 
+/// <summary>
+/// Watch USB device creation and deletion through a single WMI polling subscription.
+/// </summary>
 [SupportedOSPlatform("windows")]
-public sealed partial class WinUsbWatcher : IUsbWatcher
+public sealed class WinUsbWatcher : IUsbWatcher
 {
-    private ManagementEventWatcher? _creationWatcher;
-    private ManagementEventWatcher? _deletionWatcher;
-    private bool _started;
-
-    [GeneratedRegex(@"VID_([0-9A-Fa-f]{4})")]
-    private static partial Regex VidRegex();
-
-    [GeneratedRegex(@"PID_([0-9A-Fa-f]{4})")]
-    private static partial Regex PidRegex();
+    private const string EventQuery =
+        "SELECT * FROM __InstanceOperationEvent WITHIN 1 " +
+        "WHERE TargetInstance ISA 'Win32_PnPEntity' AND TargetInstance.DeviceID LIKE 'USB%' " +
+        "AND (__CLASS = '__InstanceCreationEvent' OR __CLASS = '__InstanceDeletionEvent')";
+    private ManagementEventWatcher? _watcher;
 
     public event EventHandler<UsbDeviceChangedEventArgs>? DeviceChanged;
 
     public void Start()
     {
-        if (_started)
-            return;
-
-        if (!OperatingSystem.IsWindows())
+        if (_watcher is not null || !OperatingSystem.IsWindows())
             return;
 
         try
         {
-            // Watch USB PnP events only; filter by DeviceID prefix at WMI level.
-            _creationWatcher = new ManagementEventWatcher(new WqlEventQuery(
-                "SELECT * FROM __InstanceCreationEvent WITHIN 1 WHERE TargetInstance ISA 'Win32_PnPEntity' AND TargetInstance.DeviceID LIKE 'USB%'"));
-            _creationWatcher.EventArrived += (_, e) => Raise(e, UsbDeviceChangeType.Added);
-            _creationWatcher.Start();
-
-            _deletionWatcher = new ManagementEventWatcher(new WqlEventQuery(
-                "SELECT * FROM __InstanceDeletionEvent WITHIN 1 WHERE TargetInstance ISA 'Win32_PnPEntity' AND TargetInstance.DeviceID LIKE 'USB%'"));
-            _deletionWatcher.EventArrived += (_, e) => Raise(e, UsbDeviceChangeType.Removed);
-            _deletionWatcher.Start();
-
-            _started = true;
+            _watcher = new ManagementEventWatcher(new WqlEventQuery(EventQuery));
+            _watcher.EventArrived += OnEventArrived;
+            _watcher.Start();
         }
         catch (Exception)
         {
@@ -53,85 +41,73 @@ public sealed partial class WinUsbWatcher : IUsbWatcher
         }
     }
 
-    public List<UsbDeviceInfo> GetConnectedDevices()
-    {
-        var devices = new List<UsbDeviceInfo>();
-        if (!OperatingSystem.IsWindows()) return devices;
+    public Task<IReadOnlyList<UsbDeviceInfo>> GetConnectedDevicesAsync(
+        CancellationToken cancellationToken = default)
+        => WinUsbDevices.ScanAsync(QueryConnectedDevices, cancellationToken);
 
-        // Allow WMI errors to bubble up to InitializeAsync for logging.
-        // Query only currently plugged-in devices with Present = TRUE.
-        using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB%' AND Present = TRUE");
+    private static IEnumerable<(string DeviceId, string? Name)> QueryConnectedDevices()
+    {
+        if (!OperatingSystem.IsWindows())
+            yield break;
+
+        using var searcher = new ManagementObjectSearcher(
+            "SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB%' AND Present = TRUE");
+        searcher.Options.Timeout = TimeSpan.FromSeconds(5);
         using var collection = searcher.Get();
 
         foreach (var device in collection)
         {
-            var deviceId = device["DeviceID"]?.ToString() ?? string.Empty;
-            var name = device["Name"]?.ToString();
-            var (vid, pid) = ParseVidPid(deviceId);
-
-            // Add devices only when VID/PID parsing succeeds.
-            if (vid != null && pid != null)
+            try
             {
-                devices.Add(new UsbDeviceInfo(deviceId, name, vid, pid));
+                yield return (device["DeviceID"]?.ToString() ?? string.Empty, device["Name"]?.ToString());
+            }
+            finally
+            {
+                // Call ManagementBaseObject.Dispose directly because it hides Component.Dispose.
+                device.Dispose();
             }
         }
-        
-        return devices;
     }
 
     public void Stop()
     {
-        _started = false;
+        var watcher = Interlocked.Exchange(ref _watcher, null);
+        if (watcher is null)
+            return;
 
-        if (_creationWatcher is not null)
-        {
-            try { _creationWatcher.Stop(); } catch { }
-            _creationWatcher.Dispose();
-            _creationWatcher = null;
-        }
-
-        if (_deletionWatcher is not null)
-        {
-            try { _deletionWatcher.Stop(); } catch { }
-            _deletionWatcher.Dispose();
-            _deletionWatcher = null;
-        }
+        watcher.EventArrived -= OnEventArrived;
+        try { watcher.Stop(); } catch { }
+        watcher.Dispose();
     }
 
     public void Dispose() => Stop();
 
-    private void Raise(EventArrivedEventArgs e, UsbDeviceChangeType changeType)
+    private void OnEventArrived(object sender, EventArrivedEventArgs e)
     {
         try
         {
-            if (e.NewEvent?["TargetInstance"] is not ManagementBaseObject instance)
+            var handlers = DeviceChanged;
+            if (!ReferenceEquals(sender, Volatile.Read(ref _watcher)) ||
+                e.NewEvent?["TargetInstance"] is not ManagementBaseObject instance)
                 return;
 
-            var deviceId = instance["DeviceID"]?.ToString() ?? string.Empty;
-            var name = instance["Name"]?.ToString();
-
-            var (vid, pid) = ParseVidPid(deviceId);
-
-            // Filter out internal hubs/controllers without VID/PID.
-            if (vid == null || pid == null)
-                return;
-
-            var info = new UsbDeviceInfo(deviceId, name, vid, pid);
-            DeviceChanged?.Invoke(this, new UsbDeviceChangedEventArgs(changeType, info));
+            try
+            {
+                var change = WinUsbDevices.ParseChange(
+                    e.NewEvent.ClassPath.ClassName,
+                    instance["DeviceID"]?.ToString() ?? string.Empty,
+                    instance["Name"]?.ToString());
+                if (change is not null)
+                    handlers?.Invoke(this, change);
+            }
+            finally
+            {
+                instance.Dispose();
+            }
         }
         catch
         {
             // Swallow watcher thread exceptions to avoid crashing the background thread.
         }
-    }
-
-    private static (string? Vid, string? Pid) ParseVidPid(string deviceId)
-    {
-        // Match device IDs like USB\VID_046D&PID_C534\...
-        var vidMatch = VidRegex().Match(deviceId);
-        var pidMatch = PidRegex().Match(deviceId);
-        return (
-            vidMatch.Success ? vidMatch.Groups[1].Value.ToUpperInvariant() : null,
-            pidMatch.Success ? pidMatch.Groups[1].Value.ToUpperInvariant() : null);
     }
 }

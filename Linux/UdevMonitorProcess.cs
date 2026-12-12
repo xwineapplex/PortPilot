@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 
 namespace PortPilot_Project.Linux;
 
@@ -15,13 +16,17 @@ internal interface IUdevMonitorProcess : IDisposable
 
     bool HasExited { get; }
 
+    int ExitCode { get; }
+
+    Task WaitForExitAsync();
+
     void Kill(bool entireProcessTree);
 
     bool WaitForExit(TimeSpan timeout);
 }
 
 /// <summary>
-/// Adapt a system process for Linux USB monitoring.
+/// Adapt a system process for Linux USB monitoring and device enumeration.
 /// </summary>
 internal sealed class UdevMonitorProcess : IUdevMonitorProcess
 {
@@ -38,10 +43,18 @@ internal sealed class UdevMonitorProcess : IUdevMonitorProcess
 
     public bool HasExited => _process.HasExited;
 
+    public int ExitCode => _process.ExitCode;
+
     /// <summary>
     /// Start <c>udevadm monitor</c> with redirected output streams.
     /// </summary>
     internal static IUdevMonitorProcess Start()
+        => Start(CreateStartInfo("monitor", "--udev", "--subsystem-match=usb", "--property"));
+
+    /// <summary>
+    /// Build an isolated argument list for a redirected <c>udevadm</c> command.
+    /// </summary>
+    internal static ProcessStartInfo CreateStartInfo(params string[] arguments)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -51,16 +64,22 @@ internal sealed class UdevMonitorProcess : IUdevMonitorProcess
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        startInfo.ArgumentList.Add("monitor");
-        startInfo.ArgumentList.Add("--udev");
-        startInfo.ArgumentList.Add("--subsystem-match=usb");
-        startInfo.ArgumentList.Add("--property");
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
 
+        return startInfo;
+    }
+
+    /// <summary>
+    /// Start the configured <c>udevadm</c> process and release resources on failure.
+    /// </summary>
+    internal static IUdevMonitorProcess Start(ProcessStartInfo startInfo)
+    {
         var process = new Process { StartInfo = startInfo };
         try
         {
             if (!process.Start())
-                throw new InvalidOperationException("Failed to start udevadm monitor.");
+                throw new InvalidOperationException("Failed to start udevadm.");
 
             return new UdevMonitorProcess(process);
         }
@@ -76,6 +95,9 @@ internal sealed class UdevMonitorProcess : IUdevMonitorProcess
 
     public bool WaitForExit(TimeSpan timeout)
         => _process.WaitForExit(timeout);
+
+    public Task WaitForExitAsync()
+        => _process.WaitForExitAsync();
 
     public void Dispose()
         => _process.Dispose();

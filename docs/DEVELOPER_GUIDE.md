@@ -45,6 +45,8 @@ PortPilot-Project/
 │   └── AppRestart.cs
 ├── ViewModels/
 │   ├── MainWindowViewModel.cs
+│   ├── MainWindowViewModel.Monitoring.cs
+│   ├── UsbEventQueue.cs
 │   ├── RuleDisplayItem.cs
 │   ├── SettingsWindowViewModel.cs
 │   └── ViewModelBase.cs
@@ -57,6 +59,7 @@ PortPilot-Project/
 │   └── MessageBoxWindow.axaml.cs
 ├── Windows/
 │   ├── WinMonitorController.cs
+│   ├── WinUsbDevices.cs
 │   └── WinUsbWatcher.cs
 ├── Linux/
 │   ├── DdcUtilProcess.cs
@@ -90,13 +93,19 @@ Key areas:
 
 ### Windows
 
-- WinUsbWatcher: watches USB events through WMI
+- WinUsbWatcher uses one WMI `__InstanceOperationEvent` subscription with a one-second
+  interval and filters for USB creation and deletion events. The initial query reads
+  only DeviceID and Name on a worker thread. It releases each row after reading it.
+  The WMI enumeration timeout is five seconds. Cancellation is checked between WMI calls.
 - WinMonitorController: controls monitor input via dxva2.dll (DDC/CI)
 
 ### Linux
 
 - LinuxUsbEventParser: parses complete udevadm event blocks at blank lines, headers, and EOF
-- LinuxUsbWatcher: owns the udevadm process and delivers filtered USB device events
+- LinuxUsbWatcher owns the live monitor and scans `udevadm info --export-db` on a worker
+  thread. It reads the export by block and commits the device cache after a successful scan.
+  The scan has a ten-second timeout. Cancellation or timeout triggers process termination
+  and a bounded wait of up to two seconds for exit and stream cleanup.
 - UdevMonitorProcess: adapts process startup, stream draining, termination, and cleanup
 - DdcUtilProcess: adapts `ddcutil` startup via `ProcessStartInfo.ArgumentList` and preserves exit code/stderr in `DdcCommandException`
 - LinuxMonitorController: validates I2C bus addresses, enforces command timeouts, and serializes input changes per bus. Different buses can run in parallel.
@@ -114,6 +123,23 @@ resources once active operations finish.
 - MainWindowViewModel: orchestrates UI state, rule management, and service state
 - SettingsWindowViewModel: disables Save until initialized, handles save errors locally without closing, and syncs updated language back to `MainWindowViewModel`
 - App: shares `ConfigStore` for startup culture loading and disposes the main view model before desktop lifetime teardown
+
+### Monitoring and USB rule execution
+
+The window and tray share `IsMonitoringEnabled`. One asynchronous loop handles the
+latest request. Each transition owns its cancellation source through completion.
+The loop awaits the previous session's consumer before starting the next session.
+Failed starts and stops restore the switch directly and preserve the error. Only the
+confirmed state is saved. A failed inventory scan still allows live monitoring.
+
+Watcher callbacks enqueue changes directly into the current session's `UsbEventQueue`.
+One consumer resumes on the UI context and awaits each rule. A pending change for the
+same device ID and direction moves to the tail with the latest data. Keeping directions
+separate preserves one-way rules. Devices sharing a VID/PID remain distinct in the queue.
+At 128 pending entries a new key evicts the oldest entry. Stopping closes the queue,
+cancels in-flight rule work and ignores callbacks from previous sessions.
+The initial scan updates the target list without applying rules. The target history
+retains at most 50 entries.
 
 ## I18N Development
 
@@ -143,7 +169,9 @@ Key naming rules: see [NAMING_CONVENTION.md](NAMING_CONVENTION.md).
 Prerequisite: .NET 10 SDK.
 
 Primary packages:
-- Avalonia 11.3.23 (DataGrid 11.3.13)
+- Avalonia 11.3.23 (shared `AvaloniaVersion` for core, Desktop, Fluent and Inter).
+  DataGrid has a separate release line and stays at the latest available 11.3 patch,
+  11.3.13, as verified on 2026-12-13.
 - CommunityToolkit.Mvvm 8.4.2
 - System.Management 10.0.16
 
@@ -172,6 +200,10 @@ The regression suite currently covers:
 - English and Traditional Chinese `.resx` key and format-placeholder parity
 - Linux `ddcutil` argument validation, timeouts, process-tree termination, stream draining, per-bus serialization/coalescing, parallel multi-monitor execution, and UI failure reporting
 - Avalonia design-mode initialization guard skipping hardware and configuration side effects
+- monitoring startup and stop failures, canceled scans and saves, rapid toggles and tray exit
+- USB queue bounds, coalescing, overflow, rule failures, delayed callbacks and session restart
+- WMI row filtering and cancellation, Linux inventory parsing, timeouts and child cleanup
+- tray subscription lifetime and restart success and failure without launching a process
 
 Use fixtures under `tests/PortPilot.Tests/Fixtures` for representative process output.
 Use test doubles under `tests/PortPilot.Tests/TestDoubles` instead of accessing platform
@@ -183,13 +215,18 @@ check the reader states it captured on entry to `Dispose()`.
 
 ## Debugging & Logging
 
-- Enable Debug mode in the app to record raw USB events and debug logs.
+- Enable Debug mode to keep the latest 200 log lines, including processed USB changes.
+  A successful stop logs the number of coalesced and dropped pending changes.
 - Debug logs can be saved to debug-log.txt.
 
 ## Release / Publish
 
-GitHub Actions runs the automated xUnit suite (`dotnet test -c Release`) and builds all
-supported release variants when a `v*` tag is pushed.
+GitHub Actions builds the Release solution with `-warnaserror`, runs the xUnit suite
+with `dotnet test -c Release --no-build` and then publishes the supported variants.
+The repository's `.editorconfig` enables resource and task lifetime checks (CA2000,
+CA2025), ValueTask and cancellation checks (CA2012, CA2016), and process argument
+analysis (CA3006). CA2000 is advisory in tests because test doubles transfer ownership
+to the component being exercised.
 Each tag requires a matching Markdown file under `.github/release-notes/`, and the
 workflow creates a draft GitHub Release for review.
 

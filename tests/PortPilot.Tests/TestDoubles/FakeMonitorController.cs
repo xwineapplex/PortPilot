@@ -21,6 +21,10 @@ internal sealed class FakeMonitorController : IMonitorController
 
     internal List<(string MonitorId, ushort SourceCode)> Calls { get; } = new();
 
+    internal IReadOnlyList<MonitorInfo> Monitors { get; init; } = Array.Empty<MonitorInfo>();
+
+    internal Func<ushort, CancellationToken, Task>? OnSetInputAsync { get; init; }
+
     internal int MaxConcurrentCalls => Volatile.Read(ref _maxConcurrentCalls);
 
     internal int DisposeCount { get; private set; }
@@ -41,7 +45,7 @@ internal sealed class FakeMonitorController : IMonitorController
         if (_failure is not null)
             throw _failure;
 
-        return Array.Empty<MonitorInfo>();
+        return Monitors;
     }
 
     public async Task SetInputSourceAsync(
@@ -55,6 +59,9 @@ internal sealed class FakeMonitorController : IMonitorController
         {
             lock (Calls)
                 Calls.Add((monitorId, sourceCode));
+
+            if (OnSetInputAsync is not null)
+                await OnSetInputAsync(sourceCode, cancellationToken);
 
             if (_delayOperations)
                 await _release.Task.WaitAsync(cancellationToken);
